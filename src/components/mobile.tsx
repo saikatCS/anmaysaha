@@ -273,7 +273,7 @@ export function MobileBottomNav() {
   const [popupItem, setPopupItem] = useState<string | null>(null);
 
   const items = [
-    { label: "Construction", Icon: Building, to: "/green-constructions", active: is("/green-constructions") },
+    { label: "Construction", Icon: Building, to: "/green-constructions", active: is("/green-constructions"), direct: true },
     { label: "Unnati", Icon: Users, href: UNNATI_FACEBOOK, active: false, direct: true },
     { label: "Artworks", Icon: Palette, to: "/artworks", active: is("/artworks"), direct: true },
     { label: "Cretoverse", Icon: Sparkles, href: CRETOVERSE, active: false, direct: true },
