@@ -11,6 +11,7 @@ import { GreenEcosystemLinks } from '@/components/green-ecosystem-links';
 import gcLogo from '@/assets/gc-logo-full.png';
 import { type GreenProject } from '@/lib/green-constructions';
 import { useGreenProjects } from '@/lib/remote-content';
+import { sendContactMessage } from '@/lib/contact.functions';
 import siteAsset from '@/assets/green-constructions-site.png';
 import portrait from '@/assets/portrait.png';
 import { GreenConstructionsMobile } from '@/components/green-constructions-mobile';
@@ -37,8 +38,9 @@ function GreenConstructions() {
   const [scrolled, setScrolled] = useState(false);
   const [selected, setSelected] = useState<GreenProject | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const [prepared, setPrepared] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [enquirySent, setEnquirySent] = useState(false);
+  const [sendingEnquiry, setSendingEnquiry] = useState(false);
+  const [enquiryStatus, setEnquiryStatus] = useState('');
   const overlayRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const greenProjects = useGreenProjects();
@@ -67,16 +69,33 @@ function GreenConstructions() {
 
   function openProject(project: GreenProject | undefined, element?: HTMLElement) { if (!project) return; returnFocus.current = element ?? null; setLightbox(null); setSelected(project); }
   function closeProject() { setLightbox(null); setSelected(null); }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const data = new FormData(form);
     const phone = String(data.get('phone') ?? '').replace(/\D/g, '');
     if (phone.length < 7 || phone.length > 15) { form.querySelector<HTMLInputElement>('[name="phone"]')?.setCustomValidity('Enter a phone number with 7 to 15 digits.'); form.reportValidity(); return; }
-    const message = `Green Constructions project enquiry\nName: ${data.get('name')}\nPhone: ${data.get('phone')}\nEmail: ${data.get('email')}\nService: ${data.get('service')}\n\n${data.get('message')}`;
-    setPrepared(message); setCopied(false);
+    setSendingEnquiry(true); setEnquiryStatus('');
+    try {
+      await sendContactMessage({
+        data: {
+          name: String(data.get('name') ?? ''),
+          phone: String(data.get('phone') ?? ''),
+          email: String(data.get('email') ?? ''),
+          service: String(data.get('service') ?? ''),
+          message: String(data.get('message') ?? ''),
+          source: 'Green Constructions',
+          website: String(data.get('website') ?? ''),
+        },
+      });
+      form.reset();
+      setEnquirySent(true);
+    } catch (error) {
+      setEnquiryStatus(error instanceof Error ? error.message : 'Could not send your enquiry. Please try again.');
+    } finally {
+      setSendingEnquiry(false);
+    }
   }
-  async function copyEnquiry() { try { await navigator.clipboard.writeText(prepared); setCopied(true); } catch { setCopied(false); } }
 
   return <><div className="block md:hidden"><GreenConstructionsMobile /></div><div className="gc hidden min-h-screen bg-background text-foreground md:block">
     <header className={`gc-header ${scrolled || menuOpen ? 'gc-header-solid' : ''}`}>
@@ -111,7 +130,7 @@ function GreenConstructions() {
 
       <section className="relative isolate flex min-h-[440px] items-center overflow-hidden text-cream"><img src={siteAsset} alt="Green Constructions building-site visual" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-center" /><div className="absolute inset-0 bg-gc-deep/75" /><div className="gc-container relative w-full py-20"><SectionLabel>{content.cta.label}</SectionLabel><h2 className="mt-5 font-serif text-4xl leading-tight md:text-6xl">{content.cta.title}<br /><em>{content.cta.emphasis}</em></h2><p className="mt-6 max-w-xl text-sm leading-7">{content.cta.description}</p><Button asChild className="gc-button mt-8 !rounded-none"><a href="#contact">Start a project <ArrowRight /></a></Button></div></section>
 
-      <section id="contact" className="gc-section bg-background"><div className="gc-container grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-20"><div><SectionLabel>{content.contact.label}</SectionLabel><h2 className="gc-heading mt-5">{content.contact.title}<br /><em>{content.contact.emphasis}</em></h2><p className="mt-6 max-w-sm text-sm leading-7 text-muted-foreground">{content.contact.description} Your enquiry can be copied and shared using your preferred messaging app.</p><p className="mt-10 text-sm font-semibold">{contact.location}</p>{contact.phone && <a href={`tel:${contact.phone}`} className="mt-3 block text-sm">{contact.phone}</a>}{contact.email && <a href={`mailto:${contact.email}`} className="mt-3 block text-sm">{contact.email}</a>}</div><div>{prepared ? <div role="status" className="border-t-2 border-primary py-8"><Check className="text-primary" size={32} /><h3 className="mt-5 font-serif text-3xl">Thank you.</h3><p className="mt-4 max-w-lg text-sm leading-7 text-muted-foreground">Your project enquiry has been prepared, not sent. Copy it below and share it through your preferred messaging app.</p><pre className="mt-6 max-h-60 overflow-auto whitespace-pre-wrap border border-border bg-card p-5 font-sans text-sm">{prepared}</pre><div className="mt-6 flex flex-wrap gap-3"><Button className="gc-button !rounded-none" onClick={copyEnquiry}>{copied ? 'Copied' : 'Copy enquiry'} {copied ? <Check /> : <ArrowRight />}</Button><Button variant="outline" className="!rounded-none" onClick={() => setPrepared('')}>Write another</Button>{contact.email && <Button asChild variant="outline" className="!rounded-none"><a href={`mailto:${contact.email}?subject=${encodeURIComponent('Green Constructions project enquiry')}&body=${encodeURIComponent(prepared)}`}>Open email app <ArrowUpRight /></a></Button>}</div></div> : <form className="grid gap-5" onSubmit={submit}><div className="grid gap-5 sm:grid-cols-2"><label className="gc-field">Full name<input name="name" autoComplete="name" required placeholder="Your name" /></label><label className="gc-field">Phone number<input name="phone" type="tel" autoComplete="tel" required placeholder="Your number" onInput={e => e.currentTarget.setCustomValidity('')} /></label></div><label className="gc-field">Email address<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" /></label><label className="gc-field">Select service<select name="service" required defaultValue=""><option value="" disabled>Choose a service</option>{['Interior Design','House Planning','Building Planning & Design','Construction Consultation','Structural Consultation','Renovation & Remodeling','Artwork','General Consultation','Other'].map(option => <option key={option}>{option}</option>)}</select></label><label className="gc-field">Message<textarea name="message" required rows={5} placeholder="Tell us about your project" /></label><Button className="gc-button mt-2 w-fit !rounded-none" type="submit">Prepare enquiry <ArrowRight /></Button><p className="text-xs leading-5 text-muted-foreground">This form does not send or store information. You can copy your completed enquiry after preparing it.</p></form>}</div></div></section>
+      <section id="contact" className="gc-section bg-background"><div className="gc-container grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-20"><div><SectionLabel>{content.contact.label}</SectionLabel><h2 className="gc-heading mt-5">{content.contact.title}<br /><em>{content.contact.emphasis}</em></h2><p className="mt-6 max-w-sm text-sm leading-7 text-muted-foreground">{content.contact.description}</p><p className="mt-10 text-sm font-semibold">{contact.location}</p>{contact.phone && <a href={`tel:${contact.phone}`} className="mt-3 block text-sm">{contact.phone}</a>}{contact.email && <a href={`mailto:${contact.email}`} className="mt-3 block text-sm">{contact.email}</a>}</div><div>{enquirySent ? <div role="status" className="border-t-2 border-primary py-8"><Check className="text-primary" size={32} /><h3 className="mt-5 font-serif text-3xl">Thank you.</h3><p className="mt-4 max-w-lg text-sm leading-7 text-muted-foreground">Your Green Constructions enquiry has been sent. I will get back to you as soon as possible.</p><Button variant="outline" className="mt-6 !rounded-none" onClick={() => { setEnquirySent(false); setEnquiryStatus(''); }}>Write another</Button></div> : <form className="grid gap-5" onSubmit={submit}><input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute left-[-9999px] h-0 w-0 opacity-0" /><div className="grid gap-5 sm:grid-cols-2"><label className="gc-field">Full name<input name="name" autoComplete="name" required placeholder="Your name" /></label><label className="gc-field">Phone number<input name="phone" type="tel" autoComplete="tel" required placeholder="Your number" onInput={e => e.currentTarget.setCustomValidity('')} /></label></div><label className="gc-field">Email address<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" /></label><label className="gc-field">Select service<select name="service" required defaultValue=""><option value="" disabled>Choose a service</option>{['Interior Design','House Planning','Building Planning & Design','Construction Consultation','Structural Consultation','Renovation & Remodeling','Artwork','General Consultation','Other'].map(option => <option key={option}>{option}</option>)}</select></label><label className="gc-field">Message<textarea name="message" required rows={5} placeholder="Tell us about your project" /></label><Button className="gc-button mt-2 w-fit !rounded-none" type="submit" disabled={sendingEnquiry}>{sendingEnquiry ? 'Sending enquiry…' : 'Send enquiry'} <ArrowRight /></Button><p role="status" className="text-xs leading-5 text-muted-foreground">{enquiryStatus || 'Your enquiry will be sent securely by email.'}</p></form>}</div></div></section>
     </main>
 
     <footer className="bg-gc-charcoal py-16 text-cream"><div className="gc-container grid gap-12 border-b border-cream/20 pb-14 md:grid-cols-2 lg:grid-cols-5"><div><img src={gcLogo} className="gc-brand-logo" alt=""/><h2 className="mt-4 font-sans text-sm font-extrabold uppercase">{content.brand}</h2><p className="mt-5 text-sm leading-7 text-cream/65">{content.footer.description}</p></div><div><h3 className="gc-footer-title">Quick links</h3>{nav.map(n => <a key={n} href={`#${n.toLowerCase()}`} className="gc-footer-link">{n}</a>)}</div><div><h3 className="gc-footer-title">Our services</h3>{serviceItems.map(item => <a href="#services" key={item.title} className="gc-footer-link capitalize">{item.title}</a>)}</div><div><h3 className="gc-footer-title">Related & Connect</h3><GreenEcosystemLinks /></div><div><h3 className="gc-footer-title">Contact</h3><p className="text-sm text-cream/65">{contact.location}</p>{contact.phone && <a href={`tel:${contact.phone}`} className="gc-footer-link">{contact.phone}</a>}{contact.email && <a href={`mailto:${contact.email}`} className="gc-footer-link">{contact.email}</a>}</div></div><div className="gc-container flex flex-wrap justify-between gap-3 pt-7 text-xs text-cream/50"><span>© 2026 Green Constructions. All Rights Reserved.</span></div></footer>

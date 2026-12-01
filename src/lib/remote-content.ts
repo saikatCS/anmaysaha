@@ -3,12 +3,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { artworks as staticArtworks, projects as staticProjects } from '@/lib/portfolio';
 import { greenProjects as staticGreen, type GreenProject } from '@/lib/green-constructions';
 
-export type Artwork = (typeof staticArtworks)[number] & { remoteId?: string };
+export type Artwork = (typeof staticArtworks)[number] & {
+  remoteId?: string;
+  youtubeUrl?: string | null;
+};
 export type Project = (typeof staticProjects)[number] & {
-  remoteId?: string; scope?: string; approach?: string; gallery?: { src: string; caption: string }[];
+  remoteId?: string;
+  scope?: string;
+  approach?: string;
+  youtubeUrl?: string | null;
+  gallery?: { src: string; caption: string; youtube_url?: string | null }[];
 };
 export type GcSection = { title: string; copy: string; image: string };
-export type GcGalleryItem = { src: string; caption: string };
+export type GcGalleryItem = { src: string; caption: string; youtube_url?: string | null };
 export type BlogVideo = { id: string; category: 'artworld' | 'construction'; videoId: string; embedUrl: string; title: string };
 export type Certificate = { id: string; title: string; fileUrl: string; fileType: string };
 
@@ -32,12 +39,12 @@ export async function refreshRemoteContent() {
   if (a.error || p.error || g.error || v.error || c.error) throw a.error ?? p.error ?? g.error ?? v.error ?? c.error;
   state = {
     ready: true,
-    artworks: (a.data ?? []).map((r) => ({ remoteId: r.id, slug: `art-${r.id}`, title: r.title, medium: r.medium || 'Artwork', image: r.image ?? '', description: r.description })),
+    artworks: (a.data ?? []).map((r) => ({ remoteId: r.id, slug: `art-${r.id}`, title: r.title, medium: r.medium || 'Artwork', image: r.image ?? '', description: r.description, youtubeUrl: r.youtube_url })),
     projects: (p.data ?? []).map((r) => ({
       remoteId: r.id, slug: r.slug, title: r.title, category: r.tagline || r.category, image: r.cover_image ?? '',
       location: r.location, year: r.year ? String(r.year) : '', overview: r.description,
       features: r.key_features.split('\n').map((s) => s.trim()).filter(Boolean),
-      scope: r.scope, approach: r.approach, gallery: (r.gallery as GcGalleryItem[]) ?? [],
+      scope: r.scope, approach: r.approach, youtubeUrl: r.youtube_url, gallery: (r.gallery as GcGalleryItem[]) ?? [],
     })),
     green: (g.data ?? []).map((r) => {
       const sections = (r.sections as GcSection[]) ?? [];

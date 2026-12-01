@@ -138,12 +138,12 @@ function DesktopHeader() {
         <Link to="/" aria-label="Anmay Art home" className="flex shrink-0 items-center gap-4 leading-none">
           <span className="flex flex-col items-center justify-center gap-1">
             <LogoVideo onDone={() => {}} />
-            <span className="text-[13px] font-bold tracking-tight text-primary">AnmayArt</span>
+            <span className="text-[10px] font-bold tracking-tight text-primary">ANMAYART</span>
           </span>
           <span aria-hidden className="block h-14 w-px shrink-0 bg-primary" />
           <span className="leading-tight">
             <span className="block whitespace-nowrap text-[20px] font-bold text-ink">Visual Art Design</span>
-            <span className="mt-0.5 block whitespace-nowrap text-[16.5px] text-muted-foreground">&amp; Construction</span>
+            <span className="mt-0.5 block whitespace-nowrap text-[17.5px] text-muted-foreground">&amp; Construction</span>
           </span>
         </Link>
 
@@ -270,10 +270,12 @@ function Hero() {
     <section className={`${wrap} grid items-center gap-16 pb-24 pt-16 lg:grid-cols-[1.1fr_0.9fr]`}>
       <div>
         {/* <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-primary">CIVIL ENGINEER &amp; BUILDING PLANNER</p> */}
-        <span className="mt-4 block font-serif text-[clamp(2.4rem,4vw,3.6rem)] font-normal leading-tight text-ink">Hello!</span>
-        <h1 className="font-serif text-[clamp(2.8rem,5vw,4.6rem)] font-bold leading-[1.05] text-ink">
-          I'm <span className="text-primary">Anmay Saha</span>
-        </h1>
+       <span className="mt-4 block font-serif text-[clamp(2.4rem,4vw,3.6rem)] font-normal leading-tight text-ink">
+  Hello!
+</span>
+<h1 className="mt-1 font-serif text-[clamp(2rem,3.4vw,3rem)] font-bold leading-[1.1] text-ink">
+  I'm <span className="text-primary">Anmay Saha</span>
+</h1>
 
         <div className="mt-4 flex h-10 items-center">
           <p className="text-xl font-semibold tracking-wide text-primary">
@@ -301,13 +303,12 @@ function Hero() {
         </p>
       </div>
 
-      <div className="d-hero-slide relative mx-auto w-full max-w-md lg:max-w-none">
-        <div aria-hidden className="absolute inset-0 translate-x-4 translate-y-4 rounded-[28px] border-2 border-primary/40" />
+      <div className="d-hero-slide relative mx-auto flex w-full max-w-md justify-center lg:max-w-none">
         <img
           src={portrait}
           alt="Anmay Saha - Civil Engineer & Building Planner"
           fetchPriority="high"
-          className="relative aspect-4/5 w-full rounded-[28px] object-cover object-top shadow-soft"
+          className="relative block h-auto max-w-full object-contain"
         />
         <Link
           to="/green-constructions"

@@ -61,7 +61,7 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => <s
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="block text-sm font-semibold">{label}<div className="mt-1.5 font-normal">{children}</div></label>;
 const FileIn = ({ onFile, required }: { onFile: (f: File | null) => void; required?: boolean }) => <Input type="file" accept="image/*" required={required} onChange={e => onFile(e.target.files?.[0] ?? null)} />;
 
-type Row = { id: string; title: string; image?: string | null; cover_image?: string | null; description?: string; tagline?: string; category?: string; scope?: string; approach?: string; key_features?: string; location?: string; brief?: string; sections?: unknown; gallery?: unknown };
+type Row = { id: string; title: string; image?: string | null; cover_image?: string | null; youtube_url?: string | null; description?: string; tagline?: string; category?: string; scope?: string; approach?: string; key_features?: string; location?: string; brief?: string; sections?: unknown; gallery?: unknown };
 function useList(table: 'artworks' | 'projects' | 'gc_projects') {
   const [rows, setRows] = useState<Row[]>([]);
   const load = async () => { const { data } = await supabase.from(table).select('*').order('sort_order').order('created_at'); setRows((data as Row[]) ?? []); };
@@ -144,40 +144,63 @@ function CertificateAdmin() {
 function ArtAdmin() {
   const list = useList('artworks'); const s = useSubmit();
   const [edit, setEdit] = useState<Row | null>(null);
-  const [file, setFile] = useState<File | null>(null); const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [k, setK] = useState(0);
-  const reset = () => { setEdit(null); setFile(null); setTitle(''); setDesc(''); setK(x => x + 1); };
-  const startEdit = (r: Row) => { setEdit(r); setTitle(r.title); setDesc(r.description ?? ''); setFile(null); setK(x => x + 1); };
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!file && !edit) return; s.run(async () => { const image = await up(file, edit?.image); const q = edit ? supabase.from('artworks').update({ title, image, description: desc }).eq('id', edit.id) : supabase.from('artworks').insert({ title, image, description: desc }); const { error } = await q; if (error) throw error; reset(); await list.load(); }); };
-  return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit artwork — ${edit.title}` : 'Add artwork — shows in “Beyond engineering”'}><Field label="Artwork image">{edit && <Current src={edit.image} />}<FileIn required={!edit} onFile={setFile} /></Field><Field label="Tagline / title"><Input required value={title} onChange={e => setTitle(e.target.value)} /></Field><Field label="Short description (optional)"><Textarea value={desc} onChange={e => setDesc(e.target.value)} /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
+  const [file, setFile] = useState<File | null>(null); const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [youtubeUrl, setYoutubeUrl] = useState(''); const [k, setK] = useState(0);
+  const reset = () => { setEdit(null); setFile(null); setTitle(''); setDesc(''); setYoutubeUrl(''); setK(x => x + 1); };
+  const startEdit = (r: Row) => { setEdit(r); setTitle(r.title); setDesc(r.description ?? ''); setYoutubeUrl(r.youtube_url ?? ''); setFile(null); setK(x => x + 1); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!file && !edit) return; s.run(async () => { assertValidYouTubeUrls([youtubeUrl]); const image = await up(file, edit?.image); const payload = { title, image, description: desc, youtube_url: youtubeUrl.trim() || null }; const q = edit ? supabase.from('artworks').update(payload).eq('id', edit.id) : supabase.from('artworks').insert(payload); const { error } = await q; if (error) throw error; reset(); await list.load(); }); };
+  return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit artwork — ${edit.title}` : 'Add artwork — shows in “Beyond engineering”'}><Field label="Artwork image">{edit && <Current src={edit.image} />}<FileIn required={!edit} onFile={setFile} /></Field><Field label="Tagline / title"><Input required value={title} onChange={e => setTitle(e.target.value)} /></Field><Field label="Short description (optional)"><Textarea value={desc} onChange={e => setDesc(e.target.value)} /></Field><Field label="YouTube Video Link (Optional)"><Input type="url" value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
 }
 
-type GItem = { file: File | null; caption: string; src?: string };
-function GalleryInputs({ items, setItems, min, max }: { items: GItem[]; setItems: (v: GItem[]) => void; min: number; max: number }) {
-  return <div className="space-y-3">{items.map((it, i) => <div key={i} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1fr_1fr_auto]"><div>{it.src && <Current src={it.src} />}<FileIn required={i < min && !it.src} onFile={f => setItems(items.map((x, j) => j === i ? { ...x, file: f } : x))} /></div><Input placeholder={`Caption for image ${i + 1}`} value={it.caption} onChange={e => setItems(items.map((x, j) => j === i ? { ...x, caption: e.target.value } : x))} />{it.src ? <Button type="button" variant="ghost" size="icon" aria-label="Remove image" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 /></Button> : <span />}</div>)}{items.length < max && <Button type="button" variant="outline" onClick={() => setItems([...items, { file: null, caption: '' }])}>+ Add image</Button>}</div>;
+type GItem = { file: File | null; caption: string; src?: string; youtubeUrl?: string };
+function isValidYouTubeUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) return false;
+    if (url.hostname === 'youtu.be' || url.hostname === 'www.youtu.be') {
+      return /^\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname);
+    }
+    if (url.hostname !== 'youtube.com' && url.hostname !== 'www.youtube.com') return false;
+    if (url.pathname === '/watch') return /^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get('v') ?? '');
+    return /^\/(?:shorts|live)\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function assertValidYouTubeUrls(values: string[]) {
+  if (values.some((value) => value.trim() && !isValidYouTubeUrl(value))) {
+    throw new Error('Use a valid YouTube watch, youtu.be, shorts, or live link.');
+  }
+}
+
+function GalleryInputs({ items, setItems, min, max, includeYouTube = false }: { items: GItem[]; setItems: (v: GItem[]) => void; min: number; max: number; includeYouTube?: boolean }) {
+  return <div className="space-y-3">{items.map((it, i) => <div key={i} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1fr_1fr_auto]"><div>{it.src && <Current src={it.src} />}<FileIn required={i < min && !it.src} onFile={f => setItems(items.map((x, j) => j === i ? { ...x, file: f } : x))} /></div><div className="grid gap-2"><label className="block text-xs font-semibold">Caption<Input aria-label={`Caption for image ${i + 1}`} className="mt-1 font-normal" placeholder={`Caption for image ${i + 1}`} value={it.caption} onChange={e => setItems(items.map((x, j) => j === i ? { ...x, caption: e.target.value } : x))} /></label>{includeYouTube && <label className="block text-xs font-semibold">YouTube Video Link (Optional)<Input aria-label={`YouTube Video Link (Optional) for image ${i + 1}`} type="url" className="mt-1 font-normal" placeholder="https://youtu.be/..." value={it.youtubeUrl ?? ''} onChange={e => setItems(items.map((x, j) => j === i ? { ...x, youtubeUrl: e.target.value } : x))} /></label>}</div>{it.src ? <Button type="button" variant="ghost" size="icon" aria-label="Remove image" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 /></Button> : <span />}</div>)}{items.length < max && <Button type="button" variant="outline" onClick={() => setItems([...items, { file: null, caption: '' }])}>+ Add image</Button>}</div>;
 }
 async function uploadGallery(items: GItem[]): Promise<GcGalleryItem[]> {
   const out: GcGalleryItem[] = [];
-  for (const it of items) { const src = it.file ? await uploadImage(it.file) : it.src; if (src) out.push({ src, caption: it.caption }); }
+  for (const it of items) { const src = it.file ? await uploadImage(it.file) : it.src; if (src) out.push({ src, caption: it.caption, youtube_url: it.youtubeUrl?.trim() || null }); }
   return out;
 }
-const toItems = (g: unknown): GItem[] => ((g as GcGalleryItem[]) ?? []).map(x => ({ file: null, caption: x.caption ?? '', src: x.src }));
+const toItems = (g: unknown): GItem[] => ((g as GcGalleryItem[]) ?? []).map(x => ({ file: null, caption: x.caption ?? '', src: x.src, youtubeUrl: x.youtube_url ?? '' }));
 
 function RecentAdmin() {
   const list = useList('projects'); const s = useSubmit();
   const blank = { title: '', tagline: '', description: '', scope: '', approach: '', key: '', location: '' };
   const [edit, setEdit] = useState<Row | null>(null); const [k, setK] = useState(0);
   const [f, setF] = useState(blank); const [cover, setCover] = useState<File | null>(null);
+  const [coverYoutubeUrl, setCoverYoutubeUrl] = useState('');
   const [gallery, setGallery] = useState<GItem[]>([{ file: null, caption: '' }]);
   const set = (key: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value });
-  const reset = () => { setEdit(null); setF(blank); setCover(null); setGallery([{ file: null, caption: '' }]); setK(x => x + 1); };
-  const startEdit = (r: Row) => { setEdit(r); setCover(null); setF({ title: r.title, tagline: r.tagline || r.category || '', description: r.description ?? '', scope: r.scope ?? '', approach: r.approach ?? '', key: r.key_features ?? '', location: r.location ?? '' }); const g = toItems(r.gallery); setGallery(g.length ? g : [{ file: null, caption: '' }]); setK(x => x + 1); };
+  const reset = () => { setEdit(null); setF(blank); setCover(null); setCoverYoutubeUrl(''); setGallery([{ file: null, caption: '' }]); setK(x => x + 1); };
+  const startEdit = (r: Row) => { setEdit(r); setCover(null); setCoverYoutubeUrl(r.youtube_url ?? ''); setF({ title: r.title, tagline: r.tagline || r.category || '', description: r.description ?? '', scope: r.scope ?? '', approach: r.approach ?? '', key: r.key_features ?? '', location: r.location ?? '' }); const g = toItems(r.gallery); setGallery(g.length ? g : [{ file: null, caption: '' }]); setK(x => x + 1); };
   const submit = (e: FormEvent) => { e.preventDefault(); if (!cover && !edit) return; s.run(async () => {
+    assertValidYouTubeUrls([coverYoutubeUrl, ...gallery.map(item => item.youtubeUrl ?? '')]);
     const cover_image = await up(cover, edit?.cover_image); const g = await uploadGallery(gallery);
-    const row = { title: f.title, tagline: f.tagline, category: f.tagline || 'Project', description: f.description || f.tagline, scope: f.scope, approach: f.approach, key_features: f.key, location: f.location, cover_image, gallery: g };
+    const row = { title: f.title, tagline: f.tagline, category: f.tagline || 'Project', description: f.description || f.tagline, scope: f.scope, approach: f.approach, key_features: f.key, location: f.location, cover_image, youtube_url: coverYoutubeUrl.trim() || null, gallery: g };
     const { error } = edit ? await supabase.from('projects').update(row).eq('id', edit.id) : await supabase.from('projects').insert({ ...row, slug: slugify(f.title) });
     if (error) throw error; reset(); await list.load();
   }); };
-  return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit recent work — ${edit.title}` : 'Add recent work — shows in “Some of My Recent Work”'}><Field label="Background / cover image">{edit && <Current src={edit.cover_image} />}<FileIn required={!edit} onFile={setCover} /></Field><Field label="Project title"><Input required value={f.title} onChange={set('title')} /></Field><Field label="Tagline"><Input required value={f.tagline} onChange={set('tagline')} /></Field><Field label="About this project"><Textarea value={f.description} onChange={set('description')} /></Field><Field label="Scope"><Textarea value={f.scope} onChange={set('scope')} /></Field><Field label="Approach"><Textarea value={f.approach} onChange={set('approach')} /></Field><Field label="Key features (one per line)"><Textarea value={f.key} onChange={set('key')} /></Field><Field label="Project address"><Input value={f.location} onChange={set('location')} /></Field><Field label="Project images with captions"><GalleryInputs items={gallery} setItems={setGallery} min={0} max={12} /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
+  return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit recent work — ${edit.title}` : 'Add recent work — shows in “Some of My Recent Work”'}><Field label="Background / cover image">{edit && <Current src={edit.cover_image} />}<FileIn required={!edit} onFile={setCover} /></Field><Field label="YouTube Video Link (Optional) — cover image"><Input type="url" value={coverYoutubeUrl} onChange={e => setCoverYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field><Field label="Project title"><Input required value={f.title} onChange={set('title')} /></Field><Field label="Tagline"><Input required value={f.tagline} onChange={set('tagline')} /></Field><Field label="About this project"><Textarea value={f.description} onChange={set('description')} /></Field><Field label="Scope"><Textarea value={f.scope} onChange={set('scope')} /></Field><Field label="Approach"><Textarea value={f.approach} onChange={set('approach')} /></Field><Field label="Key features (one per line)"><Textarea value={f.key} onChange={set('key')} /></Field><Field label="Project address"><Input value={f.location} onChange={set('location')} /></Field><Field label="Project images with captions"><GalleryInputs items={gallery} setItems={setGallery} min={0} max={12} includeYouTube /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
 }
 
 function GcAdmin() {

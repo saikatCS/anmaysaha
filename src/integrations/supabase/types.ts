@@ -86,6 +86,7 @@ export type Database = {
           medium: string
           sort_order: number
           title: string
+          youtube_url: string | null
         }
         Insert: {
           created_at?: string
@@ -95,6 +96,7 @@ export type Database = {
           medium?: string
           sort_order?: number
           title: string
+          youtube_url?: string | null
         }
         Update: {
           created_at?: string
@@ -104,6 +106,7 @@ export type Database = {
           medium?: string
           sort_order?: number
           title?: string
+          youtube_url?: string | null
         }
         Relationships: []
       }
@@ -237,6 +240,7 @@ export type Database = {
           title: string
           updated_at: string
           year: number | null
+          youtube_url: string | null
         }
         Insert: {
           approach?: string
@@ -256,6 +260,7 @@ export type Database = {
           title: string
           updated_at?: string
           year?: number | null
+          youtube_url?: string | null
         }
         Update: {
           approach?: string
@@ -275,6 +280,7 @@ export type Database = {
           title?: string
           updated_at?: string
           year?: number | null
+          youtube_url?: string | null
         }
         Relationships: []
       }

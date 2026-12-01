@@ -1,8 +1,9 @@
 // cspell:ignore CRETOVERSE Anmay Saha Chowmohoni Agartala noscroll Unnati
 import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, Copy, DraftingCompass, HardHat, Home, Layers3, Leaf, MapPin, Menu, PenTool, Ruler, Share2, X, Phone, Mail, Award, Sparkles, ExternalLink, Building } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, DraftingCompass, HardHat, Home, Layers3, Leaf, MapPin, Menu, PenTool, Ruler, X, Phone, Mail, Award, Sparkles, ExternalLink, Building } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { sendContactMessage } from '@/lib/contact.functions';
 import { type GreenProject } from '@/lib/green-constructions';
 import { useGreenProjects } from '@/lib/remote-content';
 import { contact } from '@/lib/portfolio';
@@ -39,8 +40,9 @@ export function GreenConstructionsMobile() {
   const [lightbox,setLightbox] = useState<number | null>(null);
   const [index,setIndex] = useState(0);
   const [active,setActive] = useState('home');
-  const [prepared,setPrepared] = useState('');
-  const [copied,setCopied] = useState(false);
+  const [enquirySent,setEnquirySent] = useState(false);
+  const [sendingEnquiry,setSendingEnquiry] = useState(false);
+  const [enquiryStatus,setEnquiryStatus] = useState('');
   const [showCallPopup, setShowCallPopup] = useState(false);
   const [scrollY, setScrollY] = useState(0);
 
@@ -124,9 +126,32 @@ export function GreenConstructionsMobile() {
   function openProject(p:GreenProject, trigger:HTMLElement){opener.current=trigger;setProject(p);setLightbox(null);}
   function closeProject(){setProject(null);setLightbox(null);}
   function goTo(id:string){setMenuOpen(false);document.getElementById(`gcm-${id}`)?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
-  function prepare(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;const data=new FormData(form);const phone=String(data.get('phone')??'').replace(/\D/g,'');if(phone.length<7||phone.length>15){const field=form.querySelector<HTMLInputElement>('[name="phone"]');field?.setCustomValidity('Enter a phone number with 7 to 15 digits.');form.reportValidity();return;}setPrepared(`Green Constructions project enquiry\nName: ${data.get('name')}\nPhone: ${data.get('phone')}\nEmail: ${data.get('email')}\nService: ${data.get('service')}\n\n${data.get('message')}`);setCopied(false);}
-  async function copy(){try{await navigator.clipboard.writeText(prepared);setCopied(true);}catch{setCopied(false);}}
-  async function share(){if(navigator.share)try{await navigator.share({title:'Green Constructions project enquiry',text:prepared});}catch{/* dismissed */}}
+  async function submitEnquiry(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const form=e.currentTarget;
+    if(!form.reportValidity())return;
+    const data=new FormData(form);
+    const phone=String(data.get('phone')??'').replace(/\D/g,'');
+    if(phone.length<7||phone.length>15){const field=form.querySelector<HTMLInputElement>('[name="phone"]');field?.setCustomValidity('Enter a phone number with 7 to 15 digits.');form.reportValidity();return;}
+    setSendingEnquiry(true);setEnquiryStatus('');
+    try{
+      await sendContactMessage({data:{
+        name:String(data.get('name')??''),
+        phone:String(data.get('phone')??''),
+        email:String(data.get('email')??''),
+        service:String(data.get('service')??''),
+        message:String(data.get('message')??''),
+        source:'Green Constructions',
+        website:String(data.get('website')??''),
+      }});
+      form.reset();
+      setEnquirySent(true);
+    }catch(error){
+      setEnquiryStatus(error instanceof Error?error.message:'Could not send your enquiry. Please try again.');
+    }finally{
+      setSendingEnquiry(false);
+    }
+  }
   function lightboxSwipe(e:TouchEvent){if(touchStart.current===null||lightbox===null||gallery.length<2)return;const end=e.changedTouches[0];if(!end)return;const delta=end.clientX-touchStart.current;if(Math.abs(delta)>45)setLightbox((lightbox+(delta<0?1:-1)+gallery.length)%gallery.length);touchStart.current=null;}
 
   return <div 
@@ -466,29 +491,25 @@ export function GreenConstructionsMobile() {
         <p className="max-w-md mx-auto text-base text-muted-foreground mb-4">{content.contact.description}</p>
         <p className="flex items-center justify-center gap-2 text-base font-semibold text-primary mb-8"><MapPin size={18}/>{contact.location}</p>
         
-        {prepared ? (
+        {enquirySent ? (
           <div className="p-7 rounded-[32px] bg-white shadow-2xl border border-stone-200 text-center" role="status">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 mb-4">
               <Check size={30}/>
             </div>
-            <h3 className="text-2xl font-bold text-ink">Enquiry prepared.</h3>
-            <p className="text-sm text-muted-foreground mt-1.5 mb-5">Your enquiry has not been sent or stored. Copy or share it with your preferred messaging app.</p>
-            <pre className="bg-stone-50 p-5 rounded-2xl text-xs text-left overflow-x-auto border border-stone-200 font-mono mb-5">{prepared}</pre>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center mb-5">
-              <Button onClick={copy} className="rounded-full py-3">{copied?'COPIED':'COPY ENQUIRY'} <Copy size={17}/></Button>
-              {typeof navigator!=='undefined' && typeof navigator.share==='function' && <Button variant="outline" onClick={share} className="rounded-full py-3">SHARE ENQUIRY <Share2 size={17}/></Button>}
-            </div>
-            <Button variant="ghost" onClick={()=>setPrepared('')} className="text-sm">Write another <ArrowRight size={15}/></Button>
+            <h3 className="text-2xl font-bold text-ink">Enquiry sent.</h3>
+            <p className="text-sm text-muted-foreground mt-1.5 mb-5">Your Green Constructions enquiry has been emailed. I will get back to you as soon as possible.</p>
+            <Button variant="ghost" onClick={()=>{setEnquirySent(false);setEnquiryStatus('');}} className="text-sm">Write another <ArrowRight size={15}/></Button>
           </div>
         ) : (
-          <form onSubmit={prepare} className="max-w-lg mx-auto bg-white p-7 md:p-10 rounded-[36px] shadow-2xl border border-stone-200 text-left space-y-5">
+          <form onSubmit={submitEnquiry} className="max-w-lg mx-auto bg-white p-7 md:p-10 rounded-[36px] shadow-2xl border border-stone-200 text-left space-y-5">
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute left-[-9999px] h-0 w-0 opacity-0"/>
             <label className="block text-xs font-bold tracking-wider text-stone-700">FULL NAME<input name="name" placeholder="Your name" autoComplete="name" required className="mt-1.5 w-full h-13 rounded-2xl border border-stone-300 px-4 text-base focus:outline-none focus:border-primary"/></label>
             <label className="block text-xs font-bold tracking-wider text-stone-700">PHONE NUMBER<input name="phone" placeholder="Your number" type="tel" autoComplete="tel" required onInput={e=>e.currentTarget.setCustomValidity('')} className="mt-1.5 w-full h-13 rounded-2xl border border-stone-300 px-4 text-base focus:outline-none focus:border-primary"/></label>
             <label className="block text-xs font-bold tracking-wider text-stone-700">EMAIL ADDRESS<input name="email" placeholder="you@example.com" type="email" autoComplete="email" required className="mt-1.5 w-full h-13 rounded-2xl border border-stone-300 px-4 text-base focus:outline-none focus:border-primary"/></label>
             <label className="block text-xs font-bold tracking-wider text-stone-700">SELECT SERVICE<select name="service" required defaultValue="" className="mt-1.5 w-full h-13 rounded-2xl border border-stone-300 px-4 text-base focus:outline-none focus:border-primary bg-white"><option value="" disabled>Choose a service</option>{services.map(s=><option key={s.title}>{s.title}</option>)}<option>Other</option></select></label>
             <label className="block text-xs font-bold tracking-wider text-stone-700">MESSAGE<textarea name="message" rows={4} placeholder="Tell us about your project" required className="mt-1.5 w-full rounded-2xl border border-stone-300 p-4 text-base focus:outline-none focus:border-primary"/></label>
-            <Button type="submit" className="w-full h-13 rounded-2xl font-bold text-base shadow-lg">PREPARE ENQUIRY <ArrowRight size={18}/></Button>
-            <small className="block text-center text-xs text-muted-foreground mt-3">This form does not send or store information. Copy or share the prepared enquiry yourself.</small>
+            <Button type="submit" disabled={sendingEnquiry} className="w-full h-13 rounded-2xl font-bold text-base shadow-lg">{sendingEnquiry?'SENDING ENQUIRY':'SEND ENQUIRY'} <ArrowRight size={18}/></Button>
+            <small role="status" className="block text-center text-xs text-muted-foreground mt-3">{enquiryStatus||'Your enquiry will be sent securely by email.'}</small>
           </form>
         )}
       </section>

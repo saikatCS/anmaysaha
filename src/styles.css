@@ -192,6 +192,16 @@ section[id] { scroll-margin-top: 84px; }
 .achievement-track { gap: 0; padding: 0; }
 .achievement-track > * { margin-right: 1.25rem; }
 
+@keyframes media-gallery-marquee { to { transform: translateX(-50%); } }
+.media-gallery-window { scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+.media-gallery-window::-webkit-scrollbar { display: none; }
+.media-gallery-track { display: flex; width: max-content; animation: media-gallery-marquee linear infinite; }
+.media-gallery-track.is-paused { animation-play-state: paused; }
+.media-gallery-sequence { display: flex; width: max-content; flex: none; }
+.watch-now-link { background: rgb(0 0 0 / 45%); }
+.watch-now-link:hover, .watch-now-link:focus-visible { background: rgb(0 0 0 / 65%); }
+@media (prefers-reduced-motion: reduce) { .media-gallery-track { animation: none; } }
+
 /* Mobile experience */
 .m-noscroll { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .m-noscroll::-webkit-scrollbar { display: none; }

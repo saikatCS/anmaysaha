@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Brand } from "@/components/site/Brand";
 import { contact, credentials, images, journey, services } from "@/lib/portfolio";
+import { sendContactMessage } from "@/lib/contact.functions";
 import { useArtworks, useProjects } from "@/lib/remote-content";
 import siteAsset from "@/assets/green-constructions-site.png";
 import portrait from "@/assets/portrait.png";
@@ -576,7 +577,7 @@ const switchBtn = (on: boolean) =>
   }`;
 const pill = "inline-flex min-h-11 items-center gap-2 rounded-full bg-forest-deep px-6 text-[13px] font-bold tracking-[0.08em] text-cream transition active:scale-[0.98]";
 
-export function MobileLightbox({ items, index, onClose, onIndex }: { items: { src: string; alt: string }[]; index: number | null; onClose: () => void; onIndex: (i: number) => void }) {
+export function MobileLightbox({ items, index, onClose, onIndex }: { items: { src: string; alt: string; youtubeUrl?: string | null }[]; index: number | null; onClose: () => void; onIndex: (i: number) => void }) {
   const startX = useRef<number | null>(null);
   useEffect(() => {
     if (index === null) return;
@@ -598,7 +599,7 @@ export function MobileLightbox({ items, index, onClose, onIndex }: { items: { sr
         <span className="text-sm text-cream/70">{index + 1} / {items.length}</span>
         <button type="button" aria-label="Close image viewer" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-cream/10"><X size={22} /></button>
       </div>
-      <div className="flex flex-1 items-center justify-center px-3"><img src={items[index].src} alt={items[index].alt} className="max-h-full max-w-full object-contain" /></div>
+      <div className="flex flex-1 items-center justify-center px-3"><div className="relative flex max-h-full max-w-full items-center justify-center"><img src={items[index].src} alt={items[index].alt} className="max-h-full max-w-full object-contain" />{items[index].youtubeUrl && <a href={items[index].youtubeUrl} target="_blank" rel="noopener noreferrer" onTouchStart={event => event.stopPropagation()} onTouchEnd={event => event.stopPropagation()} className="watch-now-link absolute bottom-3 right-3 z-10 rounded px-3 py-2 text-xs font-semibold text-white">Watch Now</a>}</div></div>
       {items.length > 1 && (
         <div className="m-safe-bottom flex items-center justify-center gap-6 py-5">
           <button type="button" aria-label="Previous image" onClick={() => go(-1)} className="grid h-12 w-12 place-items-center rounded-full bg-cream/10"><ChevronLeft /></button>
@@ -787,12 +788,12 @@ export function MobileHome() {
         <div className="m-rise">
           {/* <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-primary">CIVIL ENGINEER &amp; BUILDING PLANNER</p> */}
           <div className="mt-2">
-            <span className="font-serif text-[2.2rem] leading-tight text-ink block font-normal">
-              Hello! 
-            </span>
-            <h1 className="font-serif text-[2.6rem] leading-[1.08] font-bold text-ink mt-1">
-              I'm <span className="text-primary">Anmay Saha</span>
-            </h1>
+            <span className="mt-4 block font-serif text-[clamp(2.4rem,4vw,3.6rem)] font-normal leading-tight text-ink">
+  Hello!
+</span>
+<h1 className="mt-1 font-serif text-[clamp(2rem,3.4vw,3rem)] font-bold leading-[1.1] text-ink">
+  I'm <span className="text-primary">Anmay Saha</span>
+</h1>
           </div>
 
           <div className="mt-2 h-9 flex items-center justify-center">
@@ -813,7 +814,7 @@ export function MobileHome() {
         </div>
 
         <div className="m-rise relative mt-6" style={{ animationDelay: "140ms" }}>
-          <img src={portrait} alt="Anmay Saha - Civil Engineer & Building Planner" fetchPriority="high" className="aspect-4/5 w-full rounded-[22px] object-cover object-top" />
+          <img src={portrait} alt="Anmay Saha - Civil Engineer & Building Planner" fetchPriority="high" className="mx-auto block h-auto max-w-full" />
           <Link to="/green-constructions" className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-2xl bg-forest-deep/95 px-4 py-3 text-cream shadow-soft backdrop-blur text-left">
             <Leaf size={24} className="shrink-0 text-cream/80" />
             <span className="min-w-0 flex-1 leading-tight">
@@ -1033,7 +1034,35 @@ export function MobileHome() {
 
 function MobileContact() {
   const [sent, setSent] = useState(false);
-  const submit = (e: FormEvent) => { e.preventDefault(); setSent(true); };
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState("");
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    setLoading(true);
+    setStatus("");
+    try {
+      await sendContactMessage({
+        data: {
+          name: String(values.get("name") ?? ""),
+          phone: String(values.get("phone") ?? ""),
+          email: String(values.get("email") ?? ""),
+          service: String(values.get("service") ?? ""),
+          message: String(values.get("message") ?? ""),
+          source: "Anmay Art",
+          website: String(values.get("website") ?? ""),
+        },
+      });
+      form.reset();
+      setSent(true);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not send your message. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
   const field = "h-12 w-full rounded-xl border border-forest-deep/15 bg-card px-4 text-[15px] text-ink placeholder:text-muted-foreground focus:border-primary focus:outline-none";
   return (
     <section id="m-contact" className="relative z-10 scroll-mt-20 px-5 py-12 text-center">
@@ -1042,20 +1071,21 @@ function MobileContact() {
       <p className="mt-3 flex items-center justify-center gap-2 text-[14px] text-muted-foreground"><MapPin size={16} className="text-primary" /> {contact.location}</p>
       {sent ? (
         <div role="status" className="mt-6 rounded-2xl border border-forest-deep/12 bg-card p-6 text-left">
-          <p className="font-serif text-xl text-ink">Thank you — your details are noted.</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">Online enquiries aren't connected yet, so this message has not been sent. Direct contact details will be published here soon.</p>
-          <button type="button" onClick={() => setSent(false)} className="mt-4 min-h-11 text-[13px] font-bold text-forest-deep">Edit enquiry</button>
+          <p className="font-serif text-xl text-ink">Thank you — your enquiry has been sent.</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">I will get back to you as soon as possible.</p>
+          <button type="button" onClick={() => { setSent(false); setStatus(""); }} className="mt-4 min-h-11 text-[13px] font-bold text-forest-deep">Edit enquiry</button>
         </div>
       ) : (
         <form onSubmit={submit} className="mt-6 grid gap-3 text-left">
-          <label className="sr-only" htmlFor="m-name">Full Name</label><input id="m-name" required placeholder="Full Name" className={field} />
-          <label className="sr-only" htmlFor="m-phone">Phone Number</label><input id="m-phone" type="tel" placeholder="Phone Number" className={field} />
-          <label className="sr-only" htmlFor="m-email">Email Address</label><input id="m-email" type="email" placeholder="Email Address" className={field} />
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute left-[-9999px] h-0 w-0 opacity-0" />
+          <label className="sr-only" htmlFor="m-name">Full Name</label><input id="m-name" name="name" required placeholder="Full Name" autoComplete="name" className={field} />
+          <label className="sr-only" htmlFor="m-phone">Phone Number</label><input id="m-phone" name="phone" type="tel" required placeholder="Phone Number" autoComplete="tel" className={field} />
+          <label className="sr-only" htmlFor="m-email">Email Address</label><input id="m-email" name="email" type="email" required placeholder="Email Address" autoComplete="email" className={field} />
           <label className="sr-only" htmlFor="m-service">Select Service</label>
-          <select id="m-service" defaultValue="" className={field}><option value="" disabled>Select Service</option>{services.map((s) => <option key={s.title}>{s.title}</option>)}<option>Other</option></select>
-          <label className="sr-only" htmlFor="m-msg">Message</label><textarea id="m-msg" rows={4} placeholder="Message" className={`${field} h-auto py-3`} />
-          <button type="submit" className={`${pill} mt-1 justify-center w-full`}>SEND MESSAGE <ArrowRight size={15} /></button>
-          <p className="text-[12px] text-muted-foreground text-center">Online enquiries are not yet connected — nothing is sent from this form.</p>
+          <select id="m-service" name="service" required defaultValue="" className={field}><option value="" disabled>Select Service</option>{services.map((s) => <option key={s.title}>{s.title}</option>)}<option>Other</option></select>
+          <label className="sr-only" htmlFor="m-msg">Message</label><textarea id="m-msg" name="message" rows={4} required placeholder="Message" className={`${field} h-auto py-3`} />
+          <button type="submit" disabled={loading} className={`${pill} mt-1 justify-center w-full`}>{loading ? "SENDING..." : "SEND MESSAGE"} <ArrowRight size={15} /></button>
+          <p role="status" className="text-[12px] text-muted-foreground text-center">{status || "Your enquiry will be emailed directly."}</p>
         </form>
       )}
     </section>

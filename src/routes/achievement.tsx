@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Award, Expand, Play, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { ArrowRight, Award, Expand, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { SiteLayout } from "@/components/site/Layout";
-import { useArtworks, useBlogVideos, useCertificates, useProjects, type Artwork } from "@/lib/remote-content";
+import { useArtworks, useCertificates, useProjects, type Artwork } from "@/lib/remote-content";
 import { seo, crumbs } from "@/lib/seo";
 
 export const Route = createFileRoute("/achievement")({
@@ -22,57 +22,13 @@ export const Route = createFileRoute("/achievement")({
   component: Achievement,
 });
 
-type VideoItem = { id: string; embedUrl: string; title: string; description?: string };
-
-const artWorldVideos: VideoItem[] = [
-  {
-    id: "eixqBf1hlMM",
-    embedUrl: "https://www.youtube.com/embed/eixqBf1hlMM",
-    title: "Handmade Clay Ganesh Idol",
-    description: "A beautiful handmade clay Ganesh idol created by Anmay Saha.",
-  },
-  {
-    id: "m4jvcOSqr_0",
-    embedUrl: "https://www.youtube.com/embed/m4jvcOSqr_0",
-    title: "ArtWorld Video 2",
-    description: "A video showcasing the artistic process of creating a unique piece.",
-  },
-  {
-    id: "DhwGFAyVjQ8",
-    embedUrl: "https://www.youtube.com/embed/DhwGFAyVjQ8",
-    title: "ArtWorld Video 3",
-  },
-  {
-    id: "lhtmTt80FR4",
-    embedUrl: "https://www.youtube.com/embed/lhtmTt80FR4",
-    title: "ArtWorld Video 4",
-  },
-  {
-    id: "EsiZ1qBaxNA",
-    embedUrl: "https://www.youtube.com/embed/EsiZ1qBaxNA",
-    title: "ArtWorld Video 5",
-  },
-];
-
-const constructionVideos: VideoItem[] = [
-  {
-    id: "LIQFULL-L7Q",
-    embedUrl: "https://www.youtube.com/embed/LIQFULL-L7Q",
-    title: "Modern G+2 Residence at Gandhighat, Agartala | Designed by Er. Anmay Saha",
-  },
-  {
-    id: "koUeMF4IqB0",
-    embedUrl: "https://www.youtube.com/embed/koUeMF4IqB0",
-    title: "Modern interior designing of 3BHK flat by Anmay",
-  },
-  {
-    id: "8RWn8ijwnvE",
-    embedUrl: "https://www.youtube.com/embed/8RWn8ijwnvE",
-    title: "Construction Short Insight",
-  },
-];
-
-function AutoGallery<T extends { image: string; title: string; slug: string }>({
+function AutoGallery<T extends {
+  image: string;
+  title: string;
+  slug: string;
+  youtubeUrl?: string | null;
+  fileType?: string;
+}>({
   items,
   kind,
   onArtwork,
@@ -82,7 +38,12 @@ function AutoGallery<T extends { image: string; title: string; slug: string }>({
   onArtwork?: (item: T) => void;
 }) {
   const [paused, setPaused] = useState(false);
+  const [copies, setCopies] = useState(2);
+  const [trackDistance, setTrackDistance] = useState(0);
   const resumeTimer = useRef<number | null>(null);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const sequenceRef = useRef<HTMLDivElement>(null);
+  const focusWithin = useRef(false);
 
   useEffect(
     () => () => {
@@ -91,13 +52,32 @@ function AutoGallery<T extends { image: string; title: string; slug: string }>({
     [],
   );
 
+  useEffect(() => {
+    const galleryWindow = windowRef.current;
+    const sequence = sequenceRef.current;
+    if (!galleryWindow || !sequence) return;
+
+    const resizeObserver = new ResizeObserver(() => {
+      const width = sequence.scrollWidth;
+      const itemSetWidth = width / copies;
+      if (!itemSetWidth) return;
+      setTrackDistance(width);
+      setCopies(Math.max(2, Math.ceil(galleryWindow.clientWidth / itemSetWidth) + 1));
+    });
+    resizeObserver.observe(galleryWindow);
+    resizeObserver.observe(sequence);
+    return () => resizeObserver.disconnect();
+  }, [copies, items.length]);
+
   const pauseForInteraction = () => {
     setPaused(true);
     if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
   };
   const resumeAfterInteraction = () => {
     if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => setPaused(false), 900);
+    resumeTimer.current = window.setTimeout(() => {
+      if (!focusWithin.current) setPaused(false);
+    }, 900);
   };
 
   if (!items.length) {
@@ -108,199 +88,146 @@ function AutoGallery<T extends { image: string; title: string; slug: string }>({
     );
   }
 
-  const loopItems = [...items, ...items];
+  const renderItem = (item: T, index: number) => (
+    <div key={`${item.title}-${index}`} className="w-[min(78vw,300px)] shrink-0">
+      {kind === "artwork" || kind === "certificate" ? (
+        <div className="block w-full rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-[0_8px_30px_rgba(44,53,43,0.06)]">
+          <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-[20px] bg-stone-100">
+            {kind === "certificate" && item.fileType === "application/pdf" ? (
+              <button
+                type="button"
+                className="grid min-h-[220px] w-full place-items-center bg-stone-100 text-sm font-semibold text-primary"
+                onClick={() => onArtwork && onArtwork(item)}
+              >
+                Open PDF certificate
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="group flex max-w-full justify-center"
+                onClick={() => onArtwork && onArtwork(item)}
+                aria-label={`Preview ${item.title}`}
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  loading="lazy"
+                  className="block h-auto max-h-[360px] max-w-full object-contain transition duration-700 group-hover:scale-[1.02]"
+                />
+              </button>
+            )}
+            {kind === "artwork" && item.youtubeUrl && (
+              <a
+                href={item.youtubeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                className="watch-now-link absolute bottom-3 right-3 z-10 rounded px-3 py-2 text-xs font-semibold text-white"
+              >
+                Watch Now
+              </a>
+            )}
+          </div>
+          <div className="p-2 pt-3">
+            <p className="truncate font-serif text-base font-bold text-ink">{item.title}</p>
+            <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+              {kind === "certificate" ? "View Certificate" : "Preview"} <Expand size={13} />
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="block w-full rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-[0_8px_30px_rgba(44,53,43,0.06)]">
+          <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-[20px] bg-stone-100">
+            <Link
+              to="/projects/$slug"
+              params={{ slug: item.slug }}
+              className="flex max-w-full justify-center"
+            >
+              <img
+                src={item.image}
+                alt={item.title}
+                loading="lazy"
+                className="block h-auto max-h-[360px] max-w-full object-contain transition duration-700 hover:scale-[1.02]"
+              />
+            </Link>
+            {item.youtubeUrl && (
+              <a
+                href={item.youtubeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="watch-now-link absolute bottom-3 right-3 z-10 rounded px-3 py-2 text-xs font-semibold text-white"
+              >
+                Watch Now
+              </a>
+            )}
+          </div>
+          <div className="p-2 pt-3">
+            <Link to="/projects/$slug" params={{ slug: item.slug }} className="block truncate font-serif text-base font-bold text-ink">
+              {item.title}
+            </Link>
+            <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+              View project <ArrowRight size={14} className="-rotate-45" />
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (items.length <= 2) {
+    return (
+      <div className={`flex justify-center ${items.length === 2 ? "px-5" : ""}`}>
+        <div className={`flex flex-col items-center gap-6 ${items.length === 2 ? "sm:flex-row" : ""}`}>
+          {items.map(renderItem)}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className="achievement-window -mx-5 overflow-x-auto px-5 pb-4 scrollbar-none"
+      ref={windowRef}
+      className="media-gallery-window -mx-5 overflow-x-auto px-5 pb-4"
       aria-label={`${kind} gallery, swipe to explore`}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setPaused(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !focusWithin.current) setPaused(false);
+      }}
       onPointerDown={pauseForInteraction}
       onPointerUp={resumeAfterInteraction}
       onPointerCancel={resumeAfterInteraction}
+      onFocusCapture={() => {
+        focusWithin.current = true;
+        pauseForInteraction();
+      }}
+      onBlurCapture={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
+          focusWithin.current = false;
+          resumeAfterInteraction();
+        }
+      }}
     >
-      <div className={`achievement-track flex gap-6 ${paused ? "[animation-play-state:paused]" : ""}`}>
-        {loopItems.map((item, index) => (
-          <div key={`${item.title}-${index}`} className="w-[min(78vw,300px)] shrink-0">
-            {kind === "artwork" || kind === "certificate" ? (
-              <button
-                type="button"
-                className="group block w-full text-left bg-white p-3 rounded-[28px] border border-stone-200/80 shadow-[0_8px_30px_rgba(44,53,43,0.06)] transition-all duration-300 hover:shadow-[0_14px_40px_rgba(106,46,192,0.12)] hover:border-primary/40"
-                onClick={() => onArtwork && onArtwork(item)}
-              >
-                <div className={`overflow-hidden rounded-[20px] bg-stone-100 ${kind === "certificate" ? "min-h-[220px]" : "aspect-[4/5]"}`}>
-                  {kind === "certificate" && "fileType" in item && item.fileType === "application/pdf" ? (
-                    <div className="grid h-full place-items-center bg-stone-100 text-sm font-semibold text-primary">Open PDF certificate</div>
-                  ) : (
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      className={`w-full transition duration-700 ${kind === "certificate" ? "h-auto max-h-[420px] object-contain" : "h-full object-cover group-hover:scale-105"}`}
-                    />
-                  )}
-                </div>
-                <div className="p-2 pt-3">
-                  <p className="text-base font-serif font-bold text-ink group-hover:text-primary transition-colors truncate">{item.title}</p>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary uppercase tracking-wider">
-                    {kind === "certificate" ? "View Certificate" : "Preview"} <Expand size={13} />
-                  </span>
-                </div>
-              </button>
-            ) : (
-              <Link
-                to="/projects/$slug"
-                params={{ slug: item.slug }}
-                className="group block bg-white p-3 rounded-[28px] border border-stone-200/80 shadow-[0_8px_30px_rgba(44,53,43,0.06)] transition-all duration-300 hover:shadow-[0_14px_40px_rgba(106,46,192,0.12)] hover:border-primary/40"
-              >
-                <div className="aspect-[4/3] overflow-hidden rounded-[20px] bg-stone-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-2 pt-3">
-                  <p className="text-base font-serif font-bold text-ink group-hover:text-primary transition-colors truncate">{item.title}</p>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary uppercase tracking-wider">
-                    View project <ArrowUpRightIcon />
-                  </span>
-                </div>
-              </Link>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ArrowUpRightIcon() {
-  return <ArrowRight size={14} className="-rotate-45" aria-hidden />;
-}
-
-function VideoAutoCarouselSlider({
-  videos,
-  label,
-  activePlayingVideo,
-  setActivePlayingVideo,
-}: {
-  videos: VideoItem[];
-  label: string;
-  activePlayingVideo: string | null;
-  setActivePlayingVideo: (id: string | null) => void;
-}) {
-  const [index, setIndex] = useState(0);
-  const sliderTrackRef = useRef<HTMLDivElement>(null);
-  const autoScrollTimer = useRef<number | null>(null);
-  const isAnyVideoPlaying = videos.some(v => activePlayingVideo === v.embedUrl);
-
-  useEffect(() => {
-    if (isAnyVideoPlaying) {
-      if (autoScrollTimer.current) clearInterval(autoScrollTimer.current);
-      return;
-    }
-
-    autoScrollTimer.current = window.setInterval(() => {
-      setIndex((prevIndex) => (prevIndex + 1) % videos.length);
-    }, 4500);
-
-    return () => {
-      if (autoScrollTimer.current) clearInterval(autoScrollTimer.current);
-    };
-  }, [isAnyVideoPlaying, videos.length]);
-
-  const move = (direction: 1 | -1) => {
-    setActivePlayingVideo(null);
-    setIndex((value) => (videos.length ? (value + direction + videos.length) % videos.length : 0));
-  };
-
-  return (
-    <div className="relative mx-auto max-w-4xl">
-      <div className="overflow-hidden rounded-[32px] p-1">
-        <div 
-          ref={sliderTrackRef}
-          className="flex transition-transform duration-700 ease-out"
-          style={{ transform: `translateX(-${index * 100}%)` }}
-        >
-          {videos.map((current, idx) => {
-            const isPlaying = activePlayingVideo === current.embedUrl;
-            return (
-              <div key={current.id + idx} className="w-full shrink-0 px-2">
-                <div className="overflow-hidden rounded-[28px] border border-stone-200 bg-white shadow-[0_12px_40px_rgba(44,53,43,0.08)] transition-all duration-300">
-                  <div className="aspect-video bg-stone-900 relative">
-                    {isPlaying ? (
-                      <iframe
-                        title={current.title}
-                        src={`${current.embedUrl}?autoplay=1&rel=0`}
-                        className="h-full w-full"
-                        allow="autoplay; encrypted-media; picture-in-picture"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setActivePlayingVideo(current.embedUrl)}
-                        className="group relative h-full w-full text-left block"
-                      >
-                        <img
-                          src={`https://i.ytimg.com/vi/${current.id}/hqdefault.jpg`}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:opacity-100 group-hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/15 transition-colors" />
-                        <span className="absolute inset-0 grid place-items-center">
-                          <span className="grid h-16 w-16 place-items-center rounded-full bg-primary text-white shadow-xl transition transform group-hover:scale-110">
-                            <Play fill="currentColor" size={24} className="ml-0.5" />
-                          </span>
-                        </span>
-                        <span className="sr-only">Play {current.title}</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between gap-4 p-6 bg-white">
-                    <div className="min-w-0">
-                      <h3 className="text-lg font-serif font-bold text-ink truncate">{current.title}</h3>
-                      {current.description && (
-                        <p className="mt-1 text-sm text-muted-foreground line-clamp-1">{current.description}</p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => move(-1)}
-                        aria-label={`Previous ${label} video`}
-                        className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 text-stone-700 transition hover:bg-stone-100"
-                      >
-                        <ArrowLeft size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => move(1)}
-                        aria-label={`Next ${label} video`}
-                        className="grid h-11 w-11 place-items-center rounded-full bg-primary text-white transition hover:opacity-90 shadow-md"
-                      >
-                        <ArrowRight size={18} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+      <div
+        className={`media-gallery-track ${paused ? "is-paused" : ""}`}
+        style={trackDistance ? { animationDuration: `${trackDistance / 10}s` } : undefined}
+      >
+        {[0, 1].map((set) => (
+          <div
+            key={set}
+            ref={set === 0 ? sequenceRef : undefined}
+            className="media-gallery-sequence"
+            aria-hidden={set === 1}
+            inert={set === 1}
+          >
+            {Array.from({ length: copies }, (_, copy) => (
+              <div key={copy} className="flex shrink-0 gap-6 pr-6">
+                {items.map((item, index) => renderItem(item, index))}
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-6 flex justify-center gap-2" aria-hidden>
-        {videos.map((_, i) => (
-          <button
-            key={i}
-            onClick={() => { setActivePlayingVideo(null); setIndex(i); }}
-            className={`h-2 rounded-full transition-all ${i === index ? "w-8 bg-primary" : "w-2.5 bg-stone-300"}`}
-            aria-label={`Go to slide ${i + 1}`}
-          />
+            ))}
+          </div>
         ))}
       </div>
     </div>
@@ -310,13 +237,8 @@ function VideoAutoCarouselSlider({
 function Achievement() {
   const artworks = useArtworks();
   const projects = useProjects();
-  const remoteArtVideos = useBlogVideos("artworld");
-  const remoteConstructionVideos = useBlogVideos("construction");
   const remoteCertificates = useCertificates();
   const [preview, setPreview] = useState<(Artwork & { fileType?: string }) | null>(null);
-  const [activePlayingVideo, setActivePlayingVideo] = useState<string | null>(null);
-  const artVideos = [...artWorldVideos, ...remoteArtVideos.map((video) => ({ id: video.videoId, embedUrl: video.embedUrl, title: video.title, description: video.title }))];
-  const constructionBlogVideos = [...constructionVideos, ...remoteConstructionVideos.map((video) => ({ id: video.videoId, embedUrl: video.embedUrl, title: video.title, description: video.title }))];
   const certificates = remoteCertificates.map((certificate) => ({
     slug: `certificate-${certificate.id}`,
     title: certificate.title,
@@ -389,23 +311,6 @@ function Achievement() {
           </div>
         </section>
 
-        {/* ARTWORLD BLOG */}
-        <section className="bg-stone-50 py-20 md:py-28 border-y border-stone-200/60">
-          <div className="mx-auto max-w-7xl px-5 lg:px-8">
-            <SectionHeading
-              eyebrow="ArtWorld"
-              title="ArtWorld Blog"
-              text="Video stories and creative process. Auto-scrolling pauses instantly when any video is played."
-            />
-            <VideoAutoCarouselSlider
-              videos={artVideos}
-              label="ArtWorld"
-              activePlayingVideo={activePlayingVideo}
-              setActivePlayingVideo={setActivePlayingVideo}
-            />
-          </div>
-        </section>
-
         {/* CONSTRUCTION GALLERY */}
         <section id="construction-gallery" className="scroll-mt-24 bg-background py-20 md:py-28">
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
@@ -423,23 +328,6 @@ function Achievement() {
                 Load More Projects <ArrowRight size={16} />
               </Link>
             </div>
-          </div>
-        </section>
-
-        {/* CONSTRUCTION BLOG */}
-        <section className="bg-stone-50 py-20 md:py-28 border-t border-stone-200/60">
-          <div className="mx-auto max-w-7xl px-5 lg:px-8">
-            <SectionHeading
-              eyebrow="Construction"
-              title="Construction Blog"
-              text="Stories from planning, design and building."
-            />
-            <VideoAutoCarouselSlider
-              videos={constructionBlogVideos}
-              label="Construction"
-              activePlayingVideo={activePlayingVideo}
-              setActivePlayingVideo={setActivePlayingVideo}
-            />
           </div>
         </section>
 
@@ -484,12 +372,24 @@ function Achievement() {
               onClick={(event) => event.stopPropagation()}
             />
           ) : (
-            <img
-              src={preview.image}
-              alt={preview.title}
-              className="max-h-[90vh] max-w-full object-contain rounded-2xl shadow-2xl"
-              onClick={(event) => event.stopPropagation()}
-            />
+            <div className="relative flex max-h-[90vh] max-w-full items-center justify-center" onClick={(event) => event.stopPropagation()}>
+              <img
+                src={preview.image}
+                alt={preview.title}
+                className="max-h-[90vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+              {preview.youtubeUrl && (
+                <a
+                  href={preview.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                  className="watch-now-link absolute bottom-4 right-4 z-10 rounded px-3 py-2 text-xs font-semibold text-white"
+                >
+                  Watch Now
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}
