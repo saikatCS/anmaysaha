@@ -77,13 +77,14 @@ export const sendContactMessage = createServerFn({ method: "POST" })
 
     // 2) Auto-reply -> visitor (best effort; never fails the form)
     try {
-      const firstName = esc(data.name.split(/\s+/)[0]);
+      const rawFirstName = data.name.split(/\s+/)[0] || "there";
+      const firstName = esc(rawFirstName);
       await transporter.sendMail({
         from: `"Anmay Saha" <${user}>`,
         to: data.email,
         replyTo: to,
         subject: `Thank you for contacting ${data.source}`,
-        text: `Dear ${data.name.split(/\s+/)[0]},\n\nThank you for reaching out to ${data.source} regarding ${data.service}. I have received your enquiry and truly appreciate your interest.\n\nI will review your requirements and get back to you personally within 24 hours. If your matter is urgent, you are welcome to reply directly to this email.\n\nBest regards,\nAnmay Saha\nCivil Engineer & Building Planner\nhttps://anmayart.com`,
+        text: `Dear ${rawFirstName},\n\nThank you for reaching out to ${data.source} regarding ${data.service}. I have received your enquiry and truly appreciate your interest.\n\nI will review your requirements and get back to you personally within 24 hours. If your matter is urgent, you are welcome to reply directly to this email.\n\nBest regards,\nAnmay Saha\nCivil Engineer & Building Planner\nhttps://anmayart.com`,
         html: `<div style="background:#f4f3ef;padding:32px 12px;font-family:Georgia,'Times New Roman',serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden">
 <tr><td style="background:#5c7a3d;padding:26px 32px;color:#ffffff">

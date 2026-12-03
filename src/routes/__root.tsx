@@ -4,12 +4,42 @@ import { useEffect, useRef, useState } from "react";
 import appCss from "../styles.css?url";
 import { Button } from "@/components/ui/button";
 
+const GOOGLE_SITE_VERIFICATION = "c3Wirb-VlSGJmHxAAyGAzZ5NJLxtdETDyeMVjAM-OIk";
+const PRELOADER_SESSION_KEY = "anmay_preloader_played";
+
+let preloaderPlayedInMemory = false;
+
+function hasPreloaderPlayed(): boolean {
+  if (preloaderPlayedInMemory) return true;
+  try {
+    if (window.sessionStorage.getItem(PRELOADER_SESSION_KEY) === "1") {
+      preloaderPlayedInMemory = true;
+      return true;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
+
+function markPreloaderPlayed(): void {
+  preloaderPlayedInMemory = true;
+  try {
+    window.sessionStorage.setItem(PRELOADER_SESSION_KEY, "1");
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function GlobalPreloader() {
+  const alreadyPlayed = hasPreloaderPlayed();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(!alreadyPlayed);
   const [exiting, setExiting] = useState(false);
 
   useEffect(() => {
+    if (alreadyPlayed) return;
+
     const video = videoRef.current;
     let exitTimer: number | undefined;
     let finished = false;
@@ -17,24 +47,29 @@ function GlobalPreloader() {
     const finish = () => {
       if (finished) return;
       finished = true;
+      markPreloaderPlayed();
       setExiting(true);
       exitTimer = window.setTimeout(() => setVisible(false), 260);
     };
+
     const play = () => {
-      video?.play().catch(() => undefined);
+      video?.play().catch(() => finish());
     };
 
     video?.addEventListener("ended", finish);
+    video?.addEventListener("error", finish);
     play();
 
     return () => {
       video?.pause();
       video?.removeEventListener("ended", finish);
+      video?.removeEventListener("error", finish);
       if (exitTimer) window.clearTimeout(exitTimer);
     };
-  }, []);
+  }, [alreadyPlayed]);
 
   if (!visible) return null;
+
   return (
     <div
       role="status"
@@ -60,6 +95,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: GOOGLE_SITE_VERIFICATION },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

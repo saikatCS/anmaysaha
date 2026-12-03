@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Mail, MapPin, MessageCircle, Phone, Clock } from "lucide-react";
 import { contact } from "@/lib/portfolio";
 import { sendContactMessage } from "@/lib/contact.functions";
@@ -15,16 +15,46 @@ const options = [
   "Other",
 ];
 
+const SEND_COOLDOWN_MS = 2500;
+
 export function ContactSection() {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
+  const sendingRef = useRef(false);
+  const cooldownTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimerRef.current) {
+        window.clearTimeout(cooldownTimerRef.current);
+      }
+    };
+  }, []);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     if (!form.reportValidity()) return;
+
+    if (sendingRef.current || loading || cooldown) {
+      setStatus("Please wait a moment — your message is already being processed.");
+      return;
+    }
+
+    sendingRef.current = true;
     const values = new FormData(form);
     setLoading(true);
+    setCooldown(true);
     setStatus("");
+
+    if (cooldownTimerRef.current) {
+      window.clearTimeout(cooldownTimerRef.current);
+    }
+    cooldownTimerRef.current = window.setTimeout(() => {
+      setCooldown(false);
+    }, SEND_COOLDOWN_MS);
+
     try {
       await sendContactMessage({
         data: {
@@ -47,17 +77,24 @@ export function ContactSection() {
       );
     } finally {
       setLoading(false);
+      sendingRef.current = false;
     }
   }
+
   const field =
     "w-full rounded-xl border border-input bg-card px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25";
   const whatsapp = contact.phone ? `https://wa.me/${contact.phone.replace(/\D/g, "")}` : "";
+
   return (
     <section id="contact" className="relative overflow-hidden bg-stone py-20 md:py-28">
       <div aria-hidden className="hero-glow absolute inset-0" />
       <div className="relative mx-auto grid max-w-7xl gap-14 px-5 md:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8">
         <div>
           <p className="eyebrow">Contact</p>
+          <p className="mt-3 font-serif text-2xl font-bold leading-snug text-ink">Anmay Saha</p>
+          <p className="mt-1 text-sm font-semibold tracking-wide text-primary">
+            Artist, Interior Designer &amp; Building Planner
+          </p>
           <h2 className="mt-3 text-4xl leading-[1.1] md:text-5xl">Have a project in mind?</h2>
           <p className="mt-6 max-w-md leading-8 text-muted-foreground">
             Tell me what you have in mind. Every great space starts with a conversation.
@@ -176,15 +213,26 @@ export function ContactSection() {
           </label>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || cooldown}
             className="btn-brand inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-full px-8 text-sm font-bold"
           >
             {loading ? "Sending..." : "Send message"} <ArrowRight size={16} />
           </button>
-          <p role="status" className="text-sm text-muted-foreground">
-            {status ||
-              "Your message is emailed directly to me and I will respond as soon as possible."}
-          </p>
+          <div
+            role="status"
+            className={`rounded-xl border px-4 py-3 text-sm transition-colors ${
+              loading
+                ? "border-primary/30 bg-primary/10 font-medium text-primary"
+                : status
+                  ? "border-forest-deep/20 bg-card font-medium text-ink"
+                  : "border-forest-deep/10 bg-card/80 text-muted-foreground"
+            }`}
+          >
+            {loading
+              ? "Sending your message..."
+              : status ||
+                "Your message is emailed directly to me and I will respond as soon as possible."}
+          </div>
         </form>
       </div>
     </section>
