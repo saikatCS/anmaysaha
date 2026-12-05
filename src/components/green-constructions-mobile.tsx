@@ -7,12 +7,44 @@ import { sendContactMessage } from '@/lib/contact.functions';
 import { type GreenProject } from '@/lib/green-constructions';
 import { useGreenProjects } from '@/lib/remote-content';
 import { contact } from '@/lib/portfolio';
-import { greenContent as content } from '@/lib/green-content';
+import { greenContent as baseContent } from '@/lib/green-content';
 import siteAsset from '@/assets/green-constructions-site.png';
 import logo from '@/assets/gc-logo-full.png';
 import planningVisual from '@/assets/planning-visual.png';
 import portrait from '@/assets/portrait.png';
 import '@/styles/green-constructions-mobile.css';
+
+// Shortened copy for the mobile layout. Same meaning as green-content.ts, fewer words.
+const content = {
+  ...baseContent,
+  about: { ...baseContent.about, paragraphs: [
+    'Green Constructions brings planning, construction, interior design and execution together in one connected approach.',
+    'We understand your needs, plan with purpose and build with care. Your satisfaction comes first.',
+  ] },
+  services: { ...baseContent.services, intro: 'Four connected disciplines, one project.', items: [
+    { title: 'Building planning', copy: 'Practical planning that balances space, function and everyday use.' },
+    { title: 'Construction', copy: 'Quality construction with careful coordination and attention to detail.' },
+    { title: 'Interior design', copy: 'Interiors shaped around function, materials and comfort.' },
+    { title: 'Project execution', copy: 'Planning, people and site work coordinated from start to delivery.' },
+  ] },
+  process: { ...baseContent.process, steps: [
+    { title: 'Understand', copy: 'We listen to your needs and study the site.' },
+    { title: 'Plan', copy: 'We set a clear, practical direction before building.' },
+    { title: 'Design', copy: 'We shape the space, materials and details.' },
+    { title: 'Build', copy: 'We manage construction and bring the design to life.' },
+    { title: 'Deliver', copy: 'We finish with care for every detail.' },
+  ] },
+  projects: { ...baseContent.projects, intro: 'Two projects. Original photos coming soon.' },
+  why: { ...baseContent.why, items: [
+    { title: 'Engineering thinking', copy: 'Technical knowledge guides every stage.' },
+    { title: 'Purposeful design', copy: 'Every space is planned around its use and people.' },
+    { title: 'End-to-end approach', copy: 'Planning, design and execution as one process.' },
+    { title: 'Attention to detail', copy: 'Small details shape the quality of a space.' },
+    { title: 'Client-focused delivery', copy: 'Your needs stay central throughout.' },
+  ] },
+  cta: { ...baseContent.cta, description: 'Clear communication, careful planning and execution in every project.' },
+  contact: { ...baseContent.contact, description: 'Tell us your plan. We will turn it into a clear direction and a well-built space.' },
+};
 
 const nav = [ ['HOME','home',Home], ['PROJECTS','projects',Building2], ['SERVICES','services',Layers3], ['PROCESS','process',DraftingCompass], ['CONTACT','contact',ArrowUpRight] ] as const;
 const menu = [['HOME','home'],['ABOUT','about'],['SERVICES','services'],['PROJECTS','projects'],['PROCESS','process'],['FOUNDER','founder'],['CONTACT','contact']] as const;
@@ -205,7 +237,7 @@ export function GreenConstructionsMobile() {
           </p>
 
           <p className="text-center text-sm text-white/90 leading-relaxed mb-8 max-w-sm">
-            Green Constructions Agartala is a professional construction and real estate development company dedicated to building quality spaces for a better tomorrow. Our focus is on innovation, sustainability and people-centric construction.
+            A professional construction and development company building quality spaces with innovation and sustainability.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs sm:max-w-md justify-center mb-10">
@@ -226,7 +258,7 @@ export function GreenConstructionsMobile() {
           <div>
             <span className="text-xs font-bold tracking-[0.2em] text-emerald-400 block uppercase">GREEN CONSTRUCTIONS</span>
             <strong className="text-base font-bold block text-white">AGARTALA</strong>
-            <p className="text-sm text-stone-300 mt-0.5 leading-tight">Professional Construction Partner for a Better Tomorrow.</p>
+            <p className="text-sm text-stone-300 mt-0.5 leading-tight">Your trusted construction partner.</p>
           </div>
         </div>
       </section>
@@ -386,7 +418,7 @@ export function GreenConstructionsMobile() {
         </h3>
         <figure className="rounded-[32px] overflow-hidden shadow-xl border border-stone-200 bg-white p-3">
           <img src={siteAsset} loading="lazy" alt="Supplied construction site visual" className="w-full aspect-video object-cover rounded-2xl"/>
-          <figcaption className="text-sm text-muted-foreground py-4 px-2">Green Constructions — supplied construction-site visual. Dedicated project galleries await original photography.</figcaption>
+          <figcaption className="text-sm text-muted-foreground py-4 px-2">Construction site visual. Project galleries coming soon.</figcaption>
         </figure>
       </section>
 
@@ -423,15 +455,15 @@ export function GreenConstructionsMobile() {
 
       {/* FOUNDER SECTION - Er. Anmay Saha forced into ONE LINE */}
       <section className="px-5 py-12 text-center" id="gcm-founder">
-        <div className="max-w-sm mx-auto rounded-[32px] overflow-hidden shadow-2xl mb-6 border-4 border-white">
-          <img src={portrait} alt="Portrait of Er. Anmay Saha" loading="lazy" className="w-full aspect-4/5 object-cover object-top"/>
+        <div className="mx-auto mb-6 w-full max-w-sm overflow-hidden rounded-[32px] border-4 border-white shadow-2xl">
+          <img src={portrait} alt="Portrait of Er. Anmay Saha" loading="lazy" className="mx-auto block aspect-4/5 w-full object-cover" style={{ objectPosition: '50% 18%' }}/>
         </div>
         <div className="px-0">
           <Label>{content.founder.label}</Label>
           <h3 className="text-center text-2xl md:text-3xl font-serif font-bold text-ink leading-snug whitespace-nowrap">
             Founder &amp; Proprietor:<br/><em className="text-primary not-italic font-serif">Er. Anmay Saha</em>
           </h3>
-          <p className="font-semibold text-primary mt-3 text-base">{content.founder.role}<br/><span className="text-xs text-muted-foreground">{content.brand}</span></p>
+          <p className="font-semibold text-primary mt-3 text-base"><span className="text-xs text-muted-foreground">{content.brand}</span></p>
           <div className="flex flex-wrap justify-center gap-2.5 my-5">
             {content.founder.credentials.map(c=><span key={c} className="bg-stone-100 text-stone-800 px-4 py-1.5 rounded-full text-xs font-semibold border border-stone-200">{c}</span>)}
           </div>
@@ -497,7 +529,7 @@ export function GreenConstructionsMobile() {
               <Check size={30}/>
             </div>
             <h3 className="text-2xl font-bold text-ink">Enquiry sent.</h3>
-            <p className="text-sm text-muted-foreground mt-1.5 mb-5">Your Green Constructions enquiry has been emailed. I will get back to you as soon as possible.</p>
+            <p className="text-sm text-muted-foreground mt-1.5 mb-5">Your enquiry has been sent. We will get back to you soon.</p>
             <Button variant="ghost" onClick={()=>{setEnquirySent(false);setEnquiryStatus('');}} className="text-sm">Write another <ArrowRight size={15}/></Button>
           </div>
         ) : (
@@ -519,7 +551,7 @@ export function GreenConstructionsMobile() {
     <footer className="bg-stone-900 px-5 pt-14 pb-28 text-cream text-center md:hidden">
       <img className="gcm-logo mx-auto mb-3" src={logo} alt="Green Constructions Logo"/>
       <strong className="text-xl font-bold block mb-1.5 text-white">GREEN CONSTRUCTIONS AGARTALA</strong>
-      <p className="text-sm text-stone-400 max-w-xs mx-auto mb-3 leading-relaxed">Professional Construction Partner for a Better Tomorrow.</p>
+      <p className="text-sm text-stone-400 max-w-xs mx-auto mb-3 leading-relaxed">Your trusted construction partner.</p>
       <span className="text-xs text-stone-500 block mb-6">{contact.location}</span>
 
       {/* Social Media & Direct Action Icons */}
