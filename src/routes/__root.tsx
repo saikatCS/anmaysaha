@@ -1,4 +1,4 @@
-﻿import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+﻿import { Outlet, Link, createRootRoute, HeadContent, Scripts, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import appCss from "../styles.css?url";
@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 
 const GOOGLE_SITE_VERIFICATION = "c3Wirb-VlSGJmHxAAyGAzZ5NJLxtdETDyeMVjAM-OIk";
 const PRELOADER_SESSION_KEY = "anmay_preloader_played";
+// The preloader closes after this long even if the video stalls.
+const PRELOADER_MAX_MS = 6000;
 
 let preloaderPlayedInMemory = false;
 
@@ -32,13 +34,15 @@ function markPreloaderPlayed(): void {
 }
 
 function GlobalPreloader() {
-  const alreadyPlayed = hasPreloaderPlayed();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [visible, setVisible] = useState(!alreadyPlayed);
+  const [visible, setVisible] = useState(true);
   const [exiting, setExiting] = useState(false);
 
   useEffect(() => {
-    if (alreadyPlayed) return;
+    if (hasPreloaderPlayed()) {
+      setVisible(false);
+      return;
+    }
 
     const video = videoRef.current;
     let exitTimer: number | undefined;
@@ -59,14 +63,16 @@ function GlobalPreloader() {
     video?.addEventListener("ended", finish);
     video?.addEventListener("error", finish);
     play();
+    const maxTimer = window.setTimeout(finish, PRELOADER_MAX_MS);
 
     return () => {
+      window.clearTimeout(maxTimer);
       video?.pause();
       video?.removeEventListener("ended", finish);
       video?.removeEventListener("error", finish);
       if (exitTimer) window.clearTimeout(exitTimer);
     };
-  }, [alreadyPlayed]);
+  }, []);
 
   if (!visible) return null;
 
@@ -87,6 +93,17 @@ function GlobalPreloader() {
         className="h-full w-full object-contain"
       />
     </div>
+  );
+}
+
+function RootComponent() {
+  // The admin panel is a work tool, so it opens without the intro video.
+  const isAdmin = useRouterState({ select: (s) => s.location.pathname.startsWith("/admin") });
+  return (
+    <>
+      {!isAdmin && <GlobalPreloader />}
+      <Outlet />
+    </>
   );
 }
 
@@ -119,12 +136,7 @@ export const Route = createRootRoute({
       </body>
     </html>
   ),
-  component: () => (
-    <>
-      <GlobalPreloader />
-      <Outlet />
-    </>
-  ),
+  component: RootComponent,
   notFoundComponent: () => (
     <main className="mx-auto max-w-4xl px-5 py-32 text-center">
       <h1 className="text-6xl">Page not found</h1>
