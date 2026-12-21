@@ -13,6 +13,14 @@ export const Route = createFileRoute('/admin')({
   component: AdminPage,
 });
 
+// Supabase database errors are plain objects, not Error instances, so read `message` directly.
+function errorText(error: unknown): string {
+  const e = (error ?? {}) as { message?: string; code?: string; details?: string; hint?: string };
+  const text = [e.message, e.details, e.hint].filter(Boolean).join(' — ');
+  if (!text) return 'unknown error';
+  return e.code ? `${text} (code ${e.code})` : text;
+}
+
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 async function uploadMedia(file: File): Promise<string> {
   const ext = file.name.split('.').pop() || 'jpg';
@@ -27,15 +35,25 @@ const uploadImage = uploadMedia;
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + Math.random().toString(36).slice(2, 6);
 
 function AdminPage() {
-  const [status, setStatus] = useState<'loading' | 'out' | 'denied' | 'in'>('loading');
+  const [status, setStatus] = useState<'loading' | 'out' | 'denied' | 'in' | 'error'>('loading');
   const check = async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) return setStatus('out');
-    const { data: ok } = await supabase.rpc('is_admin');
-    setStatus(ok ? 'in' : 'denied');
+    let timer: number | undefined;
+    const verify = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return 'out' as const;
+      const { data: ok, error } = await supabase.rpc('is_admin');
+      if (error) return 'error' as const;
+      return ok ? ('in' as const) : ('denied' as const);
+    };
+    // Never spin forever: give up after 10 seconds and offer a retry.
+    const timeout = new Promise<'error'>((resolve) => { timer = window.setTimeout(() => resolve('error'), 10000); });
+    try { setStatus(await Promise.race([verify(), timeout])); }
+    catch { setStatus('error'); }
+    finally { window.clearTimeout(timer); }
   };
   useEffect(() => { check(); }, []);
   if (status === 'loading') return <Center><Loader2 className="animate-spin text-primary" /></Center>;
+  if (status === 'error') return <Center><p>Could not connect to the server. Check your internet and try again.</p><Button className="mt-4" onClick={() => window.location.reload()}>Try again</Button></Center>;
   if (status === 'out') return <Login onDone={check} />;
   if (status === 'denied') return <Center><p>This account does not have admin access.</p><Button className="mt-4" onClick={async () => { await supabase.auth.signOut(); setStatus('out'); }}>Sign out</Button></Center>;
   return <Panel onSignOut={async () => { await supabase.auth.signOut(); setStatus('out'); }} />;
@@ -66,7 +84,7 @@ function useList(table: 'artworks' | 'projects' | 'gc_projects') {
   const [rows, setRows] = useState<Row[]>([]);
   const load = async () => { const { data } = await supabase.from(table).select('*').order('sort_order').order('created_at'); setRows((data as Row[]) ?? []); };
   useEffect(() => { load(); }, []);
-  const remove = async (id: string) => { if (!confirm('Delete this item from the website?')) return; await supabase.from(table).delete().eq('id', id); await load(); refreshRemoteContent(); };
+  const remove = async (id: string) => { if (!confirm('Delete this item from the website?')) return; const { error } = await supabase.from(table).delete().eq('id', id); if (error) { alert('Could not delete: ' + errorText(error)); return; } await load(); refreshRemoteContent(); };
   return { rows, load, remove };
 }
 function ItemList({ rows, remove, onEdit }: ReturnType<typeof useList> & { onEdit: (r: Row) => void }) {
@@ -75,7 +93,7 @@ function ItemList({ rows, remove, onEdit }: ReturnType<typeof useList> & { onEdi
 }
 function useSubmit() {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); setMsg('Saved — it is now live on the website.'); refreshRemoteContent(); } catch (e) { setMsg('Could not save: ' + (e instanceof Error ? e.message : 'unknown error')); } setBusy(false); };
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); setMsg('Saved — it is now live on the website.'); refreshRemoteContent(); } catch (e) { setMsg('Could not save: ' + (errorText(e))); } setBusy(false); };
   return { busy, msg, run };
 }
 const Save = ({ busy, msg, editing, onCancel }: { busy: boolean; msg: string; editing?: boolean; onCancel?: () => void }) => <div><div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy} className="h-11">{busy ? <><Loader2 className="animate-spin" /> Uploading…</> : editing ? 'Save changes' : 'Save & publish'}</Button>{editing && <Button type="button" variant="outline" className="h-11" onClick={onCancel}>Cancel editing</Button>}</div>{msg && <p className="mt-2 text-sm text-muted-foreground">{msg}</p>}</div>;
@@ -110,7 +128,7 @@ function BlogAdmin({ category }: { category: 'artworld' | 'construction' }) {
     const result = edit ? await supabase.from('blog_videos').update(payload).eq('id', edit.id) : await supabase.from('blog_videos').insert(payload);
     if (result.error) setMsg(`Could not save: ${result.error.message}`); else {
       try { setMsg('Video published successfully.'); reset(); await load(); await refreshRemoteContent(); }
-      catch (error) { setMsg(`Saved, but the live page could not refresh: ${error instanceof Error ? error.message : 'unknown error'}`); }
+      catch (error) { setMsg(`Saved, but the live page could not refresh: ${errorText(error)}`); }
     }
     setBusy(false);
   };
@@ -133,7 +151,7 @@ function CertificateAdmin() {
       const result = edit ? await supabase.from('certificates').update({ title: title.trim(), file_url: fileUrl, file_type: fileType }).eq('id', edit.id) : await supabase.from('certificates').insert({ title: title.trim(), file_url: fileUrl, file_type: fileType });
       if (result.error) setMsg(`Could not save: ${result.error.message}`); else { setMsg('Certificate saved successfully.'); reset(); await load(); await refreshRemoteContent(); }
     } catch (error) {
-      setMsg(`Could not save: ${error instanceof Error ? error.message : 'unknown error'}`);
+      setMsg(`Could not save: ${errorText(error)}`);
     }
     setBusy(false);
   };
