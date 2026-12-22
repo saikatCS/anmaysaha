@@ -280,40 +280,91 @@ export function VisualTransition() {
   );
 }
 
-/* ---------- Artworks ---------- */
+/* ---------- Artworks (Auto-scrolling fast-load marquee) ---------- */
 export function ArtGrid({ items: given }: { items?: Artwork[] }) {
   const all = useArtworks();
   const items = given ?? all;
+
+  if (!items.length) return null;
+
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((a) => (
-        <Link key={a.slug} to="/artworks/$slug" params={{ slug: a.slug }} className="group block">
-          <div className="overflow-hidden rounded-3xl bg-stone shadow-soft">
-            <img src={a.image} alt={a.title} loading="lazy" className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105" />
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-xl leading-tight">{a.title}</h3>
-              {artMedium(a) && <p className="mt-1 text-sm text-muted-foreground">{artMedium(a)}</p>}
-            </div>
-            <ArrowUpRight className="shrink-0 text-primary" size={20} />
-          </div>
-        </Link>
-      ))}
+    <div className="group/marquee relative w-full overflow-hidden py-2">
+      <style>{`
+        @keyframes art-marquee-scroll {
+          0% {
+            transform: translate3d(0, 0, 0);
+          }
+          100% {
+            transform: translate3d(-50%, 0, 0);
+          }
+        }
+        .art-marquee-track {
+          display: flex;
+          width: max-content;
+          animation: art-marquee-scroll 90s linear infinite;
+          will-change: transform;
+        }
+        .group\\/marquee:hover .art-marquee-track {
+          animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .art-marquee-track {
+            animation: none;
+          }
+        }
+      `}</style>
+
+      {/* Subtle edge fade gradients */}
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-linear-to-r from-stone to-transparent md:w-20" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-linear-to-l from-stone to-transparent md:w-20" />
+
+      <div className="art-marquee-track">
+        {[...items, ...items].map((a, idx) => {
+          const isDuplicate = idx >= items.length;
+          return (
+            <Link
+              key={`${a.slug}-${idx}`}
+              to="/artworks/$slug"
+              params={{ slug: a.slug }}
+              aria-hidden={isDuplicate || undefined}
+              tabIndex={isDuplicate ? -1 : undefined}
+              className="group mr-6 block w-[72vw] shrink-0 sm:w-[300px] lg:w-[340px]"
+            >
+              <div className="overflow-hidden rounded-3xl bg-stone shadow-soft">
+                <img
+                  src={a.image}
+                  alt={isDuplicate ? '' : a.title}
+                  loading="lazy"
+                  decoding="async"
+                  fetchPriority={isDuplicate ? 'low' : 'auto'}
+                  className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105"
+                />
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate text-xl leading-tight">{a.title}</h3>
+                  {artMedium(a) && <p className="mt-1 truncate text-sm text-muted-foreground">{artMedium(a)}</p>}
+                </div>
+                <ArrowUpRight className="shrink-0 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" size={20} />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 export function ArtSection() {
   return (
-    <section id="artworks" className="bg-stone py-20 md:py-28">
+    <section id="artworks" className="overflow-hidden bg-stone py-20 md:py-28">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
         <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
           <SectionIntro label="Beyond engineering" title="Where engineering meets creative expression." />
           <Link to="/artworks" className="btn-ghost-brand inline-flex h-12 items-center gap-2 rounded-full px-7 text-sm font-bold">Explore my artworks <ArrowRight size={16} /></Link>
         </div>
-        <ArtGrid />
       </div>
+      <ArtGrid />
     </section>
   );
 }
