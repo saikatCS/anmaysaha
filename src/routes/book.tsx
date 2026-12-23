@@ -31,14 +31,24 @@ function BookPage() {
 
   useEffect(() => {
     let active = true;
-    supabase
+    const untypedSupabase = supabase as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          filter: (column: string, operator: string, value: string) => {
+            order: (column: string, options: { ascending: boolean }) => Promise<{ data: unknown[] | null }>;
+          };
+        };
+      };
+    };
+
+    untypedSupabase
       .from('books')
       .select('id, title, summary, cover_image, pdf_url, pdf_name')
-      .eq('is_published', true)
+      .filter('is_published', 'eq', 'true')
       .order('created_at', { ascending: false })
       .then(({ data }) => {
         if (!active) return;
-        setBooks((data as BookItem[]) ?? []);
+        setBooks((data ?? []) as unknown as BookItem[]);
         setLoading(false);
       });
     return () => {
