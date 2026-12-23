@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AchievementRouteImport } from './routes/achievement'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArtworksRouteImport } from './routes/artworks'
+import { Route as BookRouteImport } from './routes/book'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as GreenConstructionsRouteImport } from './routes/green-constructions'
 import { Route as ProjectsRouteImport } from './routes/projects'
@@ -45,6 +46,11 @@ const AdminRoute = AdminRouteImport.update({
 const ArtworksRoute = ArtworksRouteImport.update({
   id: '/artworks',
   path: '/artworks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookRoute = BookRouteImport.update({
+  id: '/book',
+  path: '/book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/achievement': typeof AchievementRoute
   '/admin': typeof AdminRoute
   '/artworks': typeof ArtworksRouteWithChildren
+  '/book': typeof BookRoute
   '/contact': typeof ContactRoute
   '/green-constructions': typeof GreenConstructionsRoute
   '/projects': typeof ProjectsRouteWithChildren
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/achievement': typeof AchievementRoute
   '/admin': typeof AdminRoute
+  '/book': typeof BookRoute
   '/contact': typeof ContactRoute
   '/green-constructions': typeof GreenConstructionsRoute
   '/artworks/$slug': typeof ArtworksSlugRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/achievement': typeof AchievementRoute
   '/admin': typeof AdminRoute
   '/artworks': typeof ArtworksRouteWithChildren
+  '/book': typeof BookRoute
   '/contact': typeof ContactRoute
   '/green-constructions': typeof GreenConstructionsRoute
   '/projects': typeof ProjectsRouteWithChildren
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/achievement'
     | '/admin'
     | '/artworks'
+    | '/book'
     | '/contact'
     | '/green-constructions'
     | '/projects'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/achievement'
     | '/admin'
+    | '/book'
     | '/contact'
     | '/green-constructions'
     | '/artworks/$slug'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
     | '/achievement'
     | '/admin'
     | '/artworks'
+    | '/book'
     | '/contact'
     | '/green-constructions'
     | '/projects'
@@ -173,6 +185,7 @@ export interface RootRouteChildren {
   AchievementRoute: typeof AchievementRoute
   AdminRoute: typeof AdminRoute
   ArtworksRoute: typeof ArtworksRouteWithChildren
+  BookRoute: typeof BookRoute
   ContactRoute: typeof ContactRoute
   GreenConstructionsRoute: typeof GreenConstructionsRoute
   ProjectsRoute: typeof ProjectsRouteWithChildren
@@ -213,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/artworks'
       fullPath: '/artworks'
       preLoaderRoute: typeof ArtworksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book': {
+      id: '/book'
+      path: '/book'
+      fullPath: '/book'
+      preLoaderRoute: typeof BookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -301,6 +321,7 @@ const rootRouteChildren: RootRouteChildren = {
   AchievementRoute: AchievementRoute,
   AdminRoute: AdminRoute,
   ArtworksRoute: ArtworksRouteWithChildren,
+  BookRoute: BookRoute,
   ContactRoute: ContactRoute,
   GreenConstructionsRoute: GreenConstructionsRoute,
   ProjectsRoute: ProjectsRouteWithChildren,
