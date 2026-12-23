@@ -149,6 +149,7 @@ export type Database = {
           sections: Json
           sort_order: number
           title: string
+          youtube_url: string | null
         }
         Insert: {
           brief?: string
@@ -161,6 +162,7 @@ export type Database = {
           sections?: Json
           sort_order?: number
           title: string
+          youtube_url?: string | null
         }
         Update: {
           brief?: string
@@ -173,6 +175,7 @@ export type Database = {
           sections?: Json
           sort_order?: number
           title?: string
+          youtube_url?: string | null
         }
         Relationships: []
       }

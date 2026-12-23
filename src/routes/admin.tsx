@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award, BookOpen, FileUp, X } from 'lucide-react';
+import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award, BookOpen, FileUp, X, Folder, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { GC_SECTION_TITLES, refreshRemoteContent, type GcGalleryItem, type GcSection } from '@/lib/remote-content';
+import { GC_CATEGORIES, GC_SECTION_TITLES, normalizeProjectCategory, refreshRemoteContent, type GcCategory, type GcGalleryItem, type GcSection } from '@/lib/remote-content';
 
 export const Route = createFileRoute('/admin')({
   ssr: false,
@@ -93,7 +93,7 @@ function Panel({ onSignOut }: { onSignOut: () => void }) {
           <div><p className="eyebrow">Anmay Art</p><h1 className="text-2xl">Admin panel</h1></div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => setPubModalOpen(true)}><BookOpen size={16} /> Publication</Button>
-            <Button asChild variant="outline"><Link to="/book">Open /book</Link></Button>
+            <Button asChild variant="outline"><a href="/book">Open /book</a></Button>
             <Button asChild variant="outline"><Link to="/">View site</Link></Button>
             <Button variant="ghost" onClick={onSignOut}><LogOut /> Sign out</Button>
           </div>
@@ -274,7 +274,7 @@ function BookAdmin({ refreshKey, onOpenUpload }: { refreshKey: number; onOpenUpl
   return (
     <Card title="Publications (/book)">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Books uploaded here appear on the <Link to="/book" className="font-semibold text-primary underline">/book</Link> route.</p>
+        <p className="text-sm text-muted-foreground">Books uploaded here appear on the <a href="/book" className="font-semibold text-primary underline">/book</a> route.</p>
         <Button type="button" onClick={onOpenUpload}><BookOpen size={16} /> Upload book</Button>
       </div>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
@@ -417,26 +417,61 @@ function RecentAdmin() {
   return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit recent work — ${edit.title}` : 'Add recent work — shows in “Some of My Recent Work”'}><Field label="Background / cover image">{edit && <Current src={edit.cover_image} />}<FileIn required={!edit} onFile={setCover} /></Field><Field label="YouTube Video Link (Optional) — cover image"><Input type="url" value={coverYoutubeUrl} onChange={e => setCoverYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field><Field label="Project title"><Input required value={f.title} onChange={set('title')} /></Field><Field label="Tagline"><Input required value={f.tagline} onChange={set('tagline')} /></Field><Field label="About this project"><Textarea value={f.description} onChange={set('description')} /></Field><Field label="Scope"><Textarea value={f.scope} onChange={set('scope')} /></Field><Field label="Approach"><Textarea value={f.approach} onChange={set('approach')} /></Field><Field label="Key features (one per line)"><Textarea value={f.key} onChange={set('key')} /></Field><Field label="Project address"><Input value={f.location} onChange={set('location')} /></Field><Field label="Project images with captions"><GalleryInputs items={gallery} setItems={setGallery} min={0} max={12} includeYouTube /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
 }
 
+type GcFolder = GcCategory | 'other';
+const folderOf = (r: Row): GcFolder => normalizeProjectCategory(r.category) ?? 'other';
+
+// GC Project: one card (folder) per website filter. Open a card to manage the projects inside it.
 function GcAdmin() {
-  const list = useList('gc_projects'); const s = useSubmit();
+  const list = useList('gc_projects');
+  const [active, setActive] = useState<GcFolder | null>(null);
+  if (active) return <GcCategoryPanel key={active} folder={active} list={list} onBack={() => setActive(null)} />;
+  const countOf = (key: GcFolder) => list.rows.filter(r => folderOf(r) === key).length;
+  const folders: GcFolder[] = [...GC_CATEGORIES, ...(countOf('other') ? ['other' as const] : [])];
+  return <Card title="GC Project — choose a card to manage">
+    <p className="text-sm text-muted-foreground">Each card is one filter on the website’s Projects page. Open a card to add, edit or delete the projects inside it.</p>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{folders.map(key => { const n = countOf(key); return <button key={key} type="button" onClick={() => setActive(key)} className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left transition hover:-translate-y-0.5 hover:border-primary hover:shadow-soft"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-stone text-primary"><Folder size={24} /></span><span className="min-w-0"><span className="block font-semibold">{key === 'other' ? 'Older projects (no card yet)' : key}</span><span className="block text-sm text-muted-foreground">{n} {n === 1 ? 'project' : 'projects'}</span></span></button>; })}</div>
+  </Card>;
+}
+
+function GcCategoryPanel({ folder, list, onBack }: { folder: GcFolder; list: ReturnType<typeof useList>; onBack: () => void }) {
+  const s = useSubmit();
+  const startCategory = folder === 'other' ? '' : folder;
   const [edit, setEdit] = useState<Row | null>(null); const [k, setK] = useState(0);
-  const [title, setTitle] = useState(''); const [category, setCategory] = useState(''); const [location, setLocation] = useState(''); const [brief, setBrief] = useState('');
+  const [title, setTitle] = useState(''); const [category, setCategory] = useState<string>(startCategory); const [location, setLocation] = useState(''); const [brief, setBrief] = useState(''); const [youtubeUrl, setYoutubeUrl] = useState('');
   const [cover, setCover] = useState<File | null>(null);
   const emptySections = () => GC_SECTION_TITLES.map(t => ({ title: t, copy: '', file: null as File | null, src: '' }));
   const [sections, setSections] = useState(emptySections);
   const blankGallery = () => Array.from({ length: 5 }, (): GItem => ({ file: null, caption: '' }));
   const [gallery, setGallery] = useState<GItem[]>(blankGallery);
-  const reset = () => { setEdit(null); setTitle(''); setCategory(''); setLocation(''); setBrief(''); setCover(null); setSections(emptySections()); setGallery(blankGallery()); setK(x => x + 1); };
-  const startEdit = (r: Row) => { setEdit(r); setTitle(r.title); setCategory(r.category ?? ''); setLocation(r.location ?? ''); setBrief(r.brief ?? ''); setCover(null);
+  const rows = list.rows.filter(r => folderOf(r) === folder);
+  const reset = () => { setEdit(null); setTitle(''); setCategory(startCategory); setLocation(''); setBrief(''); setYoutubeUrl(''); setCover(null); setSections(emptySections()); setGallery(blankGallery()); setK(x => x + 1); };
+  const startEdit = (r: Row) => { setEdit(r); setTitle(r.title); setCategory(normalizeProjectCategory(r.category) ?? ''); setLocation(r.location ?? ''); setBrief(r.brief ?? ''); setYoutubeUrl(r.youtube_url ?? ''); setCover(null);
     const sec = (r.sections as GcSection[]) ?? []; setSections(GC_SECTION_TITLES.map((t, i) => ({ title: sec[i]?.title || t, copy: sec[i]?.copy ?? '', file: null, src: sec[i]?.image ?? '' })));
     setGallery(toItems(r.gallery)); setK(x => x + 1); };
   const submit = (e: FormEvent) => { e.preventDefault(); s.run(async () => {
+    assertValidYouTubeUrls([youtubeUrl]);
     const out: GcSection[] = [];
     for (const sec of sections) out.push({ title: sec.title, copy: sec.copy, image: sec.file ? await uploadImage(sec.file) : sec.src });
     const g = await uploadGallery(gallery); const cover_image = (await up(cover, edit?.cover_image)) || null;
-    const row = { title, category, location, brief, sections: out, gallery: g, cover_image };
+    const row = { title, category, location, brief, sections: out, gallery: g, cover_image, youtube_url: youtubeUrl.trim() || null };
     const { error } = edit ? await supabase.from('gc_projects').update(row).eq('id', edit.id) : await supabase.from('gc_projects').insert(row);
     if (error) throw error; reset(); await list.load();
   }); };
-  return <div className="grid gap-6"><form key={k} onSubmit={submit}><Card title={edit ? `Edit GC project — ${edit.title}` : 'Add GC project — shows in “03 — Selected Projects”'}><Field label="Project title"><Input required value={title} onChange={e => setTitle(e.target.value)} /></Field><Field label="Project title image (shown on the project card)">{edit && <Current src={edit.cover_image} />}<FileIn onFile={setCover} /></Field><Field label="Category (e.g. G+2 Residential Project)"><Input value={category} onChange={e => setCategory(e.target.value)} /></Field><Field label="Location"><Input value={location} onChange={e => setLocation(e.target.value)} /></Field><Field label="Brief about the project"><Textarea required value={brief} onChange={e => setBrief(e.target.value)} /></Field>{sections.map((sec, i) => <div key={i} className="rounded-xl border border-border p-4"><p className="text-sm font-bold">0{i + 1} / {sec.title}</p><Textarea className="mt-2" placeholder={`About ${sec.title.toLowerCase()}`} value={sec.copy} onChange={e => setSections(sections.map((x, j) => j === i ? { ...x, copy: e.target.value } : x))} /><div className="mt-2">{sec.src && <Current src={sec.src} />}<FileIn onFile={file => setSections(sections.map((x, j) => j === i ? { ...x, file } : x))} /></div></div>)}<Field label="06 / Project gallery (5–8 images)"><GalleryInputs items={gallery} setItems={setGallery} min={edit ? 0 : 5} max={8} /></Field><Save {...s} editing={!!edit} onCancel={reset} /></Card></form><ItemList {...list} onEdit={startEdit} /></div>;
+  const heading = folder === 'other' ? 'Older projects' : folder;
+  const showForm = folder !== 'other' || !!edit;
+  return <div className="grid gap-6">
+    <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" onClick={onBack}><ArrowLeft size={16} /> All cards</Button><h2 className="text-xl">GC Project — {heading}</h2></div>
+    {showForm ? <form key={k} onSubmit={submit}><Card title={edit ? `Edit project — ${edit.title}` : `Add project — shows under “${folder}” on the Projects page`}>
+      <Field label="Project title"><Input required value={title} onChange={e => setTitle(e.target.value)} /></Field>
+      <Field label="Project title image (shown on the project card)">{edit && <Current src={edit.cover_image} />}<FileIn onFile={setCover} /></Field>
+      <Field label="YouTube Video Link (Optional) — shows as a video thumbnail on the website"><Input type="url" value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field>
+      <Field label="Location"><Input value={location} onChange={e => setLocation(e.target.value)} /></Field>
+      <Field label="Brief about the project"><Textarea required value={brief} onChange={e => setBrief(e.target.value)} /></Field>
+      <Field label="Card (website filter) — change it to move this project to another card"><select required value={category} onChange={e => setCategory(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="" disabled>Choose a card</option>{GC_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></Field>
+      {sections.map((sec, i) => <div key={i} className="rounded-xl border border-border p-4"><p className="text-sm font-bold">0{i + 1} / {sec.title}</p><Textarea className="mt-2" placeholder={`About ${sec.title.toLowerCase()}`} value={sec.copy} onChange={e => setSections(sections.map((x, j) => j === i ? { ...x, copy: e.target.value } : x))} /><div className="mt-2">{sec.src && <Current src={sec.src} />}<FileIn onFile={file => setSections(sections.map((x, j) => j === i ? { ...x, file } : x))} /></div></div>)}
+      <Field label="06 / Project gallery (5–8 images)"><GalleryInputs items={gallery} setItems={setGallery} min={edit ? 0 : 5} max={8} /></Field>
+      <Save {...s} editing={!!edit} onCancel={reset} />
+    </Card></form> : <p className="text-sm text-muted-foreground">These older projects were added before the cards existed. Edit one to move it into a card.</p>}
+    <ItemList {...list} rows={rows} onEdit={startEdit} />
+  </div>;
 }
