@@ -1,10 +1,17 @@
 import { seo, crumbs } from "@/lib/seo";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteLayout, PageHero } from "@/components/site/Layout";
 import { ProjectGrid } from "@/components/site/Sections";
-import { useProjects } from "@/lib/remote-content";
+import {
+  normalizeProjectCategory,
+  useGreenProjects,
+  useProjects,
+  youtubeThumbnail,
+} from "@/lib/remote-content";
+import type { GreenProject } from "@/lib/green-constructions";
 
 export const Route = createFileRoute("/projects/")({
   head: () =>
@@ -46,34 +53,78 @@ const allCategories: readonly (Category | SpecialCategory)[] = [
   "Cretoverse",
 ];
 
-function displayCategory(category: string | null | undefined): FilterCategory | null {
-  const normalized = category?.trim().toLowerCase();
-  if (!normalized) return null;
-  if (
-    ["residential", "planning", "building planning", "building planning & design"].includes(
-      normalized,
-    )
-  ) {
-    return "Building Planning";
-  }
-  if (["commercial", "construction", "construction management"].includes(normalized)) {
-    return "Construction";
-  }
-  if (["interior", "interior planning"].includes(normalized)) {
-    return "Interior Planning";
-  }
-  if (normalized === "interior designing") return "Interior Designing";
-  if (["renovation", "renovation & remodeling"].includes(normalized)) return "Renovation";
-  return null;
+const displayCategory = (category: string | null | undefined): FilterCategory | null =>
+  normalizeProjectCategory(category);
+
+// Card for a project added in Admin > GC Project. A YouTube link shows as a thumbnail with a play button.
+function GcProjectCard({ project }: { project: GreenProject }) {
+  const thumb = youtubeThumbnail(project.youtubeUrl);
+  const mainImage = project.cover || thumb || undefined;
+  const href = `/green-constructions?project=${encodeURIComponent(project.slug)}`;
+  return (
+    <article className="group min-w-0">
+      <div className="relative aspect-4/3 overflow-hidden rounded-3xl bg-stone shadow-soft">
+        <a href={href} aria-label={`Open ${project.title}`} className="absolute inset-0 block">
+          {mainImage && (
+            <img
+              src={mainImage}
+              alt={project.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            />
+          )}
+        </a>
+        <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-primary shadow-sm">
+          {project.category}
+        </span>
+        {project.youtubeUrl && thumb && project.cover && (
+          <a
+            href={project.youtubeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Watch ${project.title} on YouTube`}
+            className="absolute bottom-4 right-4 z-10 block h-20 w-32 overflow-hidden rounded-xl border-2 border-white shadow-lg"
+          >
+            <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <span className="absolute inset-0 grid place-items-center bg-black/25">
+              <Play size={22} className="fill-white text-white" />
+            </span>
+          </a>
+        )}
+        {project.youtubeUrl && thumb && !project.cover && (
+          <a
+            href={project.youtubeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Watch ${project.title} on YouTube`}
+            className="absolute inset-0 z-10 grid place-items-center bg-black/20"
+          >
+            <span className="grid h-16 w-16 place-items-center rounded-full bg-white/95 shadow-lg">
+              <Play size={26} className="fill-primary text-primary" />
+            </span>
+          </a>
+        )}
+      </div>
+      <a href={href} className="mt-5 block">
+        <h3 className="text-2xl leading-tight">{project.title}</h3>
+        {project.location && <p className="mt-2 text-sm text-muted-foreground">{project.location}</p>}
+      </a>
+    </article>
+  );
 }
 
 function Projects() {
   const projects = useProjects();
+  const gcProjects = useGreenProjects();
   const [category, setCategory] = useState<Category>("Building Planning");
   const filtered =
     category === "ArtWorld"
       ? []
       : projects.filter((project) => displayCategory(project.category) === category);
+  const gcFiltered =
+    category === "ArtWorld"
+      ? []
+      : gcProjects.filter((project) => displayCategory(project.category) === category);
 
   const handleCategoryClick = (selected: Category | SpecialCategory) => {
     if (selected === "ArtWorld") {
@@ -205,8 +256,17 @@ function Projects() {
         </div>
         {category === "ArtWorld" ? (
           <p className="py-16 text-muted-foreground">Opening ArtWorld artworks…</p>
-        ) : filtered.length ? (
-          <ProjectGrid items={filtered} />
+        ) : filtered.length || gcFiltered.length ? (
+          <div className="space-y-10">
+            {filtered.length > 0 && <ProjectGrid items={filtered} />}
+            {gcFiltered.length > 0 && (
+              <div className="grid gap-8 md:grid-cols-2">
+                {gcFiltered.map((project) => (
+                  <GcProjectCard key={project.slug} project={project} />
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
           <p className="py-16 text-muted-foreground">
             No {category.toLowerCase()} projects are available yet.
