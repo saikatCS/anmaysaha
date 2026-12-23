@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award, BookOpen, FileUp, X, Folder, ArrowLeft } from 'lucide-react';
+import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award, BookOpen, FileUp, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,7 +93,7 @@ function Panel({ onSignOut }: { onSignOut: () => void }) {
           <div><p className="eyebrow">Anmay Art</p><h1 className="text-2xl">Admin panel</h1></div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => setPubModalOpen(true)}><BookOpen size={16} /> Publication</Button>
-            <Button asChild variant="outline"><a href="/book">Open /book</a></Button>
+            <Button asChild variant="outline"><Link to="/book">Open /book</Link></Button>
             <Button asChild variant="outline"><Link to="/">View site</Link></Button>
             <Button variant="ghost" onClick={onSignOut}><LogOut /> Sign out</Button>
           </div>
@@ -274,7 +274,7 @@ function BookAdmin({ refreshKey, onOpenUpload }: { refreshKey: number; onOpenUpl
   return (
     <Card title="Publications (/book)">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Books uploaded here appear on the <a href="/book" className="font-semibold text-primary underline">/book</a> route.</p>
+        <p className="text-sm text-muted-foreground">Books uploaded here appear on the <Link to="/book" className="font-semibold text-primary underline">/book</Link> route.</p>
         <Button type="button" onClick={onOpenUpload}><BookOpen size={16} /> Upload book</Button>
       </div>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
