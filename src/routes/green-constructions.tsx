@@ -102,18 +102,6 @@ function GreenConstructions() {
 
   function openProject(project: GreenProject | undefined, element?: HTMLElement) { if (!project) return; returnFocus.current = element ?? null; setLightbox(null); setSelected(project); }
   function closeProject() { setLightbox(null); setSelected(null); }
-  const autoOpened = useRef(false);
-  // The Projects page links here with ?project=<slug> to open that project's case study.
-  useEffect(() => {
-    if (autoOpened.current || !greenProjects.length) return;
-    const slug = new URLSearchParams(window.location.search).get('project');
-    if (!slug) { autoOpened.current = true; return; }
-    const project = greenProjects.find(item => item.slug === slug);
-    if (!project) return;
-    autoOpened.current = true;
-    openProject(project);
-    window.history.replaceState(null, '', window.location.pathname);
-  }, [greenProjects]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget;
     if (!form.reportValidity()) return;
