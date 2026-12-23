@@ -280,23 +280,37 @@ export function VisualTransition() {
   );
 }
 
-/* ---------- Artworks ---------- */
+/* ---------- Artworks (Manual: vertical one-by-one on mobile, horizontal scroll on desktop) ---------- */
 export function ArtGrid({ items: given }: { items?: Artwork[] }) {
   const all = useArtworks();
   const items = given ?? all;
+
+  if (!items.length) return null;
+
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex flex-col gap-6 md:flex-row md:gap-6 md:overflow-x-auto md:snap-x md:snap-mandatory md:pb-4 md:scroll-smooth">
       {items.map((a) => (
-        <Link key={a.slug} to="/artworks/$slug" params={{ slug: a.slug }} className="group block">
+        <Link
+          key={a.slug}
+          to="/artworks/$slug"
+          params={{ slug: a.slug }}
+          className="group block w-full shrink-0 md:w-[320px] md:snap-start lg:w-[340px]"
+        >
           <div className="overflow-hidden rounded-3xl bg-stone shadow-soft">
-            <img src={a.image} alt={a.title} loading="lazy" className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105" />
+            <img
+              src={a.image}
+              alt={a.title}
+              loading="lazy"
+              decoding="async"
+              className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105"
+            />
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-xl leading-tight">{a.title}</h3>
-              {artMedium(a) && <p className="mt-1 text-sm text-muted-foreground">{artMedium(a)}</p>}
+              <h3 className="truncate text-xl leading-tight">{a.title}</h3>
+              {artMedium(a) && <p className="mt-1 truncate text-sm text-muted-foreground">{artMedium(a)}</p>}
             </div>
-            <ArrowUpRight className="shrink-0 text-primary" size={20} />
+            <ArrowUpRight className="shrink-0 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" size={20} />
           </div>
         </Link>
       ))}
