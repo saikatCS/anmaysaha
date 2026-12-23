@@ -26,36 +26,6 @@ let loaded = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-// The five cards in Admin > GC Project. They are also the filters on the Projects page.
-export const GC_CATEGORIES = ['Building Planning', 'Construction', 'Interior Planning', 'Interior Designing', 'Renovation'] as const;
-export type GcCategory = (typeof GC_CATEGORIES)[number];
-
-// Maps a saved category (including older names) to one of the five filters, or null.
-export function normalizeProjectCategory(category: string | null | undefined): GcCategory | null {
-  const normalized = category?.trim().toLowerCase();
-  if (!normalized) return null;
-  if (['residential', 'planning', 'building planning', 'building planning & design'].includes(normalized)) return 'Building Planning';
-  if (['commercial', 'construction', 'construction management'].includes(normalized)) return 'Construction';
-  if (['interior', 'interior planning'].includes(normalized)) return 'Interior Planning';
-  if (normalized === 'interior designing') return 'Interior Designing';
-  if (['renovation', 'renovation & remodeling'].includes(normalized)) return 'Renovation';
-  return null;
-}
-
-// Returns the YouTube thumbnail picture for a video link, or null if the link is not a YouTube video.
-export function youtubeThumbnail(value: string | null | undefined): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value.trim());
-    let id: string | null = null;
-    if (url.hostname === 'youtu.be' || url.hostname === 'www.youtu.be') id = url.pathname.slice(1).split('/')[0] || null;
-    else if (url.hostname === 'youtube.com' || url.hostname === 'www.youtube.com') {
-      id = url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:shorts|live)\/([^/?]+)/)?.[1] ?? null;
-    }
-    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
-  } catch { return null; }
-}
-
 export const GC_SECTION_TITLES = ['Project overview', 'Design & planning', 'Construction', 'Interior', 'Completed space'];
 
 export async function refreshRemoteContent() {
@@ -80,7 +50,7 @@ export async function refreshRemoteContent() {
       const sections = (r.sections as GcSection[]) ?? [];
       return {
         slug: `gc-${r.id}`, title: r.title, category: r.category, location: r.location, overview: r.brief,
-        scope: sections[0]?.copy ?? '', cover: r.cover_image || sections[4]?.image || sections[0]?.image || undefined, youtubeUrl: r.youtube_url,
+        scope: sections[0]?.copy ?? '', cover: r.cover_image || sections[4]?.image || sections[0]?.image || undefined,
         sections: sections.map((s, i) => ({ number: `0${i + 1}`, title: s.title || GC_SECTION_TITLES[i] || '', copy: s.copy, images: s.image ? [{ src: s.image, alt: `${r.title} — ${s.title}` }] : [] })),
         gallery: ((r.gallery as GcGalleryItem[]) ?? []).map((x) => ({ src: x.src, alt: x.caption || r.title })),
       } satisfies GreenProject;

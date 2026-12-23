@@ -6,7 +6,6 @@ export type GreenProject = {
   overview: string;
   scope: string;
   cover?: string | undefined;
-  youtubeUrl?: string | null | undefined;
   gallery?: { src: string; alt: string }[];
   sections: { number: string; title: string; copy: string; images: { src: string; alt: string }[] }[];
 };
