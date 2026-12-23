@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award } from 'lucide-react';
+import { Loader2, LogOut, Trash2, Pencil, ImagePlus, Palette, Building2, HardHat, Video, Award, BookOpen, FileUp, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,10 @@ export const Route = createFileRoute('/admin')({
   component: AdminPage,
 });
 
+// `books` is not yet in generated Supabase types, so route `books` queries through a narrow helper.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const booksTable = () => (supabase as unknown as { from: (table: 'books') => any }).from('books');
+
 // Supabase database errors are plain objects, not Error instances, so read `message` directly.
 function errorText(error: unknown): string {
   const e = (error ?? {}) as { message?: string; code?: string; details?: string; hint?: string };
@@ -22,16 +26,16 @@ function errorText(error: unknown): string {
 }
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
-async function uploadMedia(file: File): Promise<string> {
-  const ext = file.name.split('.').pop() || 'jpg';
-  const path = `uploads/${crypto.randomUUID()}.${ext}`;
+async function uploadMedia(file: File, folder = 'uploads'): Promise<string> {
+  const ext = file.name.split('.').pop() || (folder === 'books' ? 'pdf' : 'jpg');
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type });
   if (error) throw error;
   const { data, error: e2 } = await supabase.storage.from('media').createSignedUrl(path, TEN_YEARS);
   if (e2 || !data) throw e2 ?? new Error('Could not create image link');
   return data.signedUrl;
 }
-const uploadImage = uploadMedia;
+const uploadImage = (file: File) => uploadMedia(file, 'uploads');
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + Math.random().toString(36).slice(2, 6);
 
 function AdminPage() {
@@ -68,11 +72,57 @@ function Login({ onDone }: { onDone: () => Promise<void> }) {
   return <main className="grid min-h-screen place-items-center bg-cream p-5"><form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-soft"><p className="eyebrow">Anmay Art</p><h1 className="mt-2 text-3xl">Admin login</h1><label className="mt-6 block text-sm font-semibold">Email<Input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5" /></label><label className="mt-4 block text-sm font-semibold">Password<Input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5" /></label>{err && <p className="mt-3 text-sm text-destructive">{err}</p>}<Button type="submit" disabled={busy} className="mt-6 h-11 w-full">{busy ? <Loader2 className="animate-spin" /> : 'Sign in'}</Button><Link to="/" className="mt-4 block text-center text-sm text-muted-foreground">Back to website</Link></form></main>;
 }
 
-type Tab = 'art' | 'recent' | 'gc' | 'art-blog' | 'construction-blog' | 'certificates';
+type Tab = 'art' | 'recent' | 'gc' | 'books' | 'art-blog' | 'construction-blog' | 'certificates';
 function Panel({ onSignOut }: { onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>('art');
-  const tabs: [Tab, string, ReactNode][] = [['art', 'Art Work', <Palette key="a" size={18} />], ['recent', 'Recent Work', <Building2 key="r" size={18} />], ['gc', 'GC Project', <HardHat key="g" size={18} />], ['art-blog', 'ArtWorld Blog', <Video key="ab" size={18} />], ['construction-blog', 'Construction Blog', <Video key="cb" size={18} />], ['certificates', 'Certificates', <Award key="c" size={18} />]];
-  return <main className="min-h-screen bg-cream"><header className="border-b border-border bg-card"><div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4"><div><p className="eyebrow">Anmay Art</p><h1 className="text-2xl">Admin panel</h1></div><div className="flex gap-2"><Button asChild variant="outline"><Link to="/">View site</Link></Button><Button variant="ghost" onClick={onSignOut}><LogOut /> Sign out</Button></div></div></header><div className="mx-auto max-w-5xl px-5 py-8"><div className="flex flex-wrap gap-2">{tabs.map(([k, l, i]) => <Button key={k} variant={tab === k ? 'default' : 'outline'} className="h-11" onClick={() => setTab(k)}>{i}{l}</Button>)}</div><div className="mt-8">{tab === 'art' ? <ArtAdmin /> : tab === 'recent' ? <RecentAdmin /> : tab === 'gc' ? <GcAdmin /> : tab === 'certificates' ? <CertificateAdmin /> : <BlogAdmin category={tab === 'art-blog' ? 'artworld' : 'construction'} />}</div></div></main>;
+  const [pubModalOpen, setPubModalOpen] = useState(false);
+  const [bookRefreshKey, setBookRefreshKey] = useState(0);
+  const tabs: [Tab, string, ReactNode][] = [
+    ['art', 'Art Work', <Palette key="a" size={18} />],
+    ['recent', 'Recent Work', <Building2 key="r" size={18} />],
+    ['gc', 'GC Project', <HardHat key="g" size={18} />],
+    ['books', 'Books', <BookOpen key="bk" size={18} />],
+    ['art-blog', 'ArtWorld Blog', <Video key="ab" size={18} />],
+    ['construction-blog', 'Construction Blog', <Video key="cb" size={18} />],
+    ['certificates', 'Certificates', <Award key="c" size={18} />],
+  ];
+  return (
+    <main className="min-h-screen bg-cream">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div><p className="eyebrow">Anmay Art</p><h1 className="text-2xl">Admin panel</h1></div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => setPubModalOpen(true)}><BookOpen size={16} /> Publication</Button>
+            <Button asChild variant="outline"><Link to="/book">Open /book</Link></Button>
+            <Button asChild variant="outline"><Link to="/">View site</Link></Button>
+            <Button variant="ghost" onClick={onSignOut}><LogOut /> Sign out</Button>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto max-w-5xl px-5 py-8">
+        <div className="flex flex-wrap gap-2">
+          {tabs.map(([k, l, i]) => <Button key={k} variant={tab === k ? 'default' : 'outline'} className="h-11" onClick={() => setTab(k)}>{i}{l}</Button>)}
+        </div>
+        <div className="mt-8">
+          {tab === 'art' ? <ArtAdmin />
+            : tab === 'recent' ? <RecentAdmin />
+              : tab === 'gc' ? <GcAdmin />
+                : tab === 'books' ? <BookAdmin refreshKey={bookRefreshKey} onOpenUpload={() => setPubModalOpen(true)} />
+                  : tab === 'certificates' ? <CertificateAdmin />
+                    : <BlogAdmin category={tab === 'art-blog' ? 'artworld' : 'construction'} />}
+        </div>
+      </div>
+      <PublicationModal
+        open={pubModalOpen}
+        onClose={() => setPubModalOpen(false)}
+        onPublished={() => {
+          setBookRefreshKey(k => k + 1);
+          setTab('books');
+          refreshRemoteContent();
+        }}
+      />
+    </main>
+  );
 }
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="rounded-2xl border border-border bg-card p-6"><h2 className="text-xl">{title}</h2><div className="mt-5 space-y-4">{children}</div></section>;
@@ -102,6 +152,152 @@ const up = (f: File | null, old?: string | null) => f ? uploadImage(f) : Promise
 
 type BlogRow = { id: string; category: string; video_id: string; video_url: string; caption: string };
 type CertificateRow = { id: string; title: string; file_url: string; file_type: string };
+type BookRow = {
+  id: string;
+  title: string;
+  summary?: string | null;
+  cover_image: string;
+  pdf_url: string | null;
+  pdf_name?: string | null;
+};
+
+function PublicationModal({
+  open,
+  onClose,
+  onPublished,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPublished: () => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  if (!open) return null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !coverFile || !pdfFile) {
+      setErr('Enter a book name, cover image, and PDF file.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    try {
+      const [cover_image, pdf_url] = await Promise.all([
+        uploadMedia(coverFile, 'uploads'),
+        uploadMedia(pdfFile, 'books'),
+      ]);
+      const { error } = await booksTable().insert({
+        title: title.trim(),
+        summary: summary.trim(),
+        cover_image,
+        pdf_url,
+        pdf_name: pdfFile.name,
+        is_published: true,
+      });
+      if (error) throw error;
+      setTitle('');
+      setSummary('');
+      setCoverFile(null);
+      setPdfFile(null);
+      onPublished();
+      onClose();
+    } catch (error) {
+      setErr(`Could not publish: ${errorText(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Upload publication book" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <div>
+            <h2 className="text-xl font-semibold">Publication — Book Form</h2>
+            <p className="text-xs text-muted-foreground">Publishes to /book (src/routes/book.tsx)</p>
+          </div>
+          <Button type="button" variant="ghost" size="icon" aria-label="Close form" onClick={onClose}><X size={18} /></Button>
+        </div>
+        <form onSubmit={submit} className="mt-4 space-y-4">
+          {err && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</p>}
+          <Field label="Book name">
+            <Input required value={title} onChange={e => setTitle(e.target.value)} placeholder="Enter book title" />
+          </Field>
+          <Field label="Cover image">
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3">
+              <ImagePlus size={16} className="shrink-0 text-primary" />
+              <Input type="file" accept="image/*" required onChange={e => setCoverFile(e.target.files?.[0] ?? null)} />
+            </div>
+          </Field>
+          <Field label="Book PDF">
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3">
+              <FileUp size={16} className="shrink-0 text-primary" />
+              <Input type="file" accept="application/pdf" required onChange={e => setPdfFile(e.target.files?.[0] ?? null)} />
+            </div>
+          </Field>
+          <Field label="Short note (optional)">
+            <Textarea rows={2} value={summary} onChange={e => setSummary(e.target.value)} placeholder="Optional description" />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? <><Loader2 className="mr-2 animate-spin" size={16} /> Uploading…</> : 'Publish to /book'}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function BookAdmin({ refreshKey, onOpenUpload }: { refreshKey: number; onOpenUpload: () => void }) {
+  const [rows, setRows] = useState<BookRow[]>([]);
+  const [msg, setMsg] = useState('');
+  const load = async () => {
+    const { data, error } = await booksTable().select('id, title, summary, cover_image, pdf_url, pdf_name').order('created_at', { ascending: false });
+    if (error) setMsg(`Could not load books: ${errorText(error)}`);
+    else setRows((data as BookRow[]) ?? []);
+  };
+  useEffect(() => { load(); }, [refreshKey]);
+  const remove = async (id: string) => {
+    if (!confirm('Delete this book from /book?')) return;
+    const { error } = await booksTable().delete().eq('id', id);
+    if (error) setMsg(`Could not delete: ${errorText(error)}`);
+    else { await load(); refreshRemoteContent(); }
+  };
+  return (
+    <Card title="Publications (/book)">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Books uploaded here appear on the <Link to="/book" className="font-semibold text-primary underline">/book</Link> route.</p>
+        <Button type="button" onClick={onOpenUpload}><BookOpen size={16} /> Upload book</Button>
+      </div>
+      {msg && <p className="text-sm text-destructive">{msg}</p>}
+      {!rows.length ? (
+        <p className="text-sm text-muted-foreground">No books uploaded yet.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+          {rows.map(row => (
+            <li key={row.id} className="flex items-center gap-4 p-4">
+              <img src={row.cover_image} alt="" className="h-14 w-14 rounded-lg object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{row.title}</p>
+                <p className="truncate text-xs text-muted-foreground">{row.pdf_name || 'PDF attached'}</p>
+              </div>
+              <Button variant="ghost" size="icon" aria-label={`Delete ${row.title}`} onClick={() => remove(row.id)}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 const youtubeId = (value: string) => {
   try {
     const url = new URL(value.trim());

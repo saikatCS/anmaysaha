@@ -168,10 +168,10 @@ function DesktopHeader() {
 
         <div className="flex shrink-0 items-center gap-3">
           <Link
-            to="/contact"
+            to="/book"
             className="hidden min-h-11 items-center gap-2 rounded-full bg-forest-deep px-5 text-[12.5px] font-bold tracking-[0.08em] text-cream transition hover:opacity-90 sm:inline-flex"
           >
-            Get a Quote <ArrowUpRight size={15} />
+            Publication <ArrowUpRight size={15} />
           </Link>
           <button
             type="button"
