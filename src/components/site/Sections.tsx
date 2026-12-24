@@ -101,7 +101,7 @@ export function AboutSection() {
 export function ExperienceSection() {
   return (
     <section id="experience" className="relative overflow-hidden bg-stone py-20 md:py-24">
-      <div aria-hidden className="grid-lines absolute inset-0 opacity-70 [mask-image:radial-gradient(70%_70%_at_50%_30%,black,transparent)]" />
+      <div aria-hidden className="grid-lines absolute inset-0 opacity-70 mask-[radial-gradient(70%_70%_at_50%_30%,black,transparent)]" />
       <div className="relative mx-auto max-w-5xl px-5 lg:px-8">
         <SectionIntro center label="Professional journey" title="A practice built on purpose." description="Engineering, construction and creativity shape the way I approach each project." />
         <ol className="mt-14 grid gap-5 md:grid-cols-3">
@@ -169,7 +169,7 @@ export function ProcessSection() {
           {steps.map(([t, d], i) => (
             <li key={t} className="relative md:pt-10">
               <span aria-hidden className="absolute left-0 top-0 hidden h-px w-full bg-white/20 md:block" />
-              <span aria-hidden className="absolute left-0 top-[-5px] hidden h-[11px] w-[11px] rounded-full bg-brand-light ring-4 ring-[#1b1363] md:block" />
+              <span aria-hidden className="absolute left-0 -top-1.25 hidden h-2.75 w-2.75 rounded-full bg-brand-light ring-4 ring-[#1b1363] md:block" />
               <span className="font-serif text-3xl font-semibold text-brand-light">{String(i + 1).padStart(2, '0')}</span>
               <h3 className="mt-3 font-sans text-base font-bold">{t}</h3>
               <p className="mt-2 text-sm leading-7 text-white/70">{d}</p>
@@ -275,7 +275,7 @@ export function ArtGrid({ items: given }: { items?: Artwork[] }) {
   return (
     <div className="flex flex-col gap-6 md:flex-row md:gap-6 md:overflow-x-auto md:snap-x md:snap-mandatory md:pb-4 md:scroll-smooth">
       {items.map((a) => (
-        <Link key={a.slug} to="/artworks/$slug" params={{ slug: a.slug }} className="group block w-full shrink-0 md:w-[320px] md:snap-start lg:w-[340px]">
+        <Link key={a.slug} to="/artworks/$slug" params={{ slug: a.slug }} className="group block w-full shrink-0 md:w-[320px] md:snap-start lg:w-85">
           <div className="overflow-hidden rounded-3xl bg-stone shadow-soft">
             <img src={a.image} alt={a.title} loading="lazy" decoding="async" className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105" />
           </div>
