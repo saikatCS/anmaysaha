@@ -15,6 +15,22 @@ import card4 from '@/assets/card4.png';
 import card5 from '@/assets/card5.png';
 import card6 from '@/assets/card6.png';
 
+export const ART_FOLDERS = [
+  { label: 'Paintings', slug: 'paintings' },
+  { label: 'Chalk Sculptures', slug: 'chalk-sculptures' },
+  { label: 'Sculptures made from Waste materials', slug: 'waste-sculptures' },
+  { label: 'Clay Sculptures', slug: 'clay-sculptures' },
+  { label: 'Crafts', slug: 'crafts' },
+  { label: 'Huge Drawings', slug: 'huge-drawings' },
+  { label: 'Miniature Arts', slug: 'miniature-arts' },
+  { label: 'Decorative Works', slug: 'decorative-works' },
+] as const;
+
+export const artFolderSlug = (value?: string | null) => {
+  const v = (value ?? '').trim().toLowerCase();
+  return ART_FOLDERS.find((f) => f.label.toLowerCase() === v || f.slug === v)?.slug ?? 'paintings';
+};
+
 /* Placeholder text such as "Location to be confirmed" is never shown to visitors. */
 const isTbc = (s?: string | null) => !s || /to be confirmed/i.test(s);
 export const projectPlace = (p: { location?: string | null }) => (isTbc(p.location) ? 'Concept project' : (p.location as string));
@@ -39,7 +55,6 @@ const credentialCards = [
   { t: 'Associate Member', s: 'Institution of Engineers (India)', Icon: Users },
 ];
 
-/* ---------- Credential strip ---------- */
 export function Trust() {
   return (
     <section aria-label="Qualifications" className="border-y border-border bg-card">
@@ -58,7 +73,6 @@ export function Trust() {
   );
 }
 
-/* ---------- About ---------- */
 export function AboutSection() {
   return (
     <section id="about" className="py-20 md:py-28">
@@ -68,20 +82,10 @@ export function AboutSection() {
           <img src={portrait} alt="Portrait of Anmay Saha" loading="lazy" className="relative aspect-4/5 w-full rounded-[28px] object-cover object-top shadow-soft" />
         </div>
         <div>
-          <SectionIntro
-            label="About me"
-            title="Engineer by training. Builder by practice."
-            description="I'm Anmay Saha, a B.Tech Civil Engineer with an M.Tech in Materials Science, an AMC-approved Building Planner and an Associate Member of the Institution of Engineers (India)."
-          />
-          <p className="mt-6 max-w-xl leading-8 text-muted-foreground">
-            As Proprietor of Green Constructions, I lead a firm that offers building planning, construction and interior design, with a steady focus on quality, structural integrity and sustainable design.
-          </p>
+          <SectionIntro label="About me" title="Engineer by training. Builder by practice." description="I'm Anmay Saha, a B.Tech Civil Engineer with an M.Tech in Materials Science, an AMC-approved Building Planner and an Associate Member of the Institution of Engineers (India)." />
+          <p className="mt-6 max-w-xl leading-8 text-muted-foreground">As Proprietor of Green Constructions, I lead a firm that offers building planning, construction and interior design, with a steady focus on quality, structural integrity and sustainable design.</p>
           <ul id="education" aria-label="Education and credentials" className="mt-8 grid gap-3 sm:grid-cols-2">
-            {credentials.map((c) => (
-              <li key={c} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm font-semibold leading-6">
-                <Award size={20} strokeWidth={1.7} className="mt-0.5 shrink-0 text-primary" />{c}
-              </li>
-            ))}
+            {credentials.map((c) => <li key={c} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm font-semibold leading-6"><Award size={20} strokeWidth={1.7} className="mt-0.5 shrink-0 text-primary" />{c}</li>)}
           </ul>
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link to="/about" className="btn-brand inline-flex h-12 items-center gap-2 rounded-full px-7 text-sm font-bold">Read my story <ArrowRight size={16} /></Link>
@@ -94,7 +98,6 @@ export function AboutSection() {
   );
 }
 
-/* ---------- Journey (used on the About page) ---------- */
 export function ExperienceSection() {
   return (
     <section id="experience" className="relative overflow-hidden bg-stone py-20 md:py-24">
@@ -116,7 +119,6 @@ export function ExperienceSection() {
   );
 }
 
-/* ---------- Services ---------- */
 export function ServicesSection() {
   const extra = services.slice(6);
   return (
@@ -141,17 +143,12 @@ export function ServicesSection() {
             );
           })}
         </div>
-        {extra.length > 0 && (
-          <p className="mt-8 text-center text-sm leading-7 text-muted-foreground">
-            Also available: {extra.map((s) => s.title).join(' and ')}.
-          </p>
-        )}
+        {extra.length > 0 && <p className="mt-8 text-center text-sm leading-7 text-muted-foreground">Also available: {extra.map((s) => s.title).join(' and ')}.</p>}
       </div>
     </section>
   );
 }
 
-/* ---------- Process (a true sequence, so numbered) ---------- */
 export function ProcessSection() {
   const steps = [
     ['Discover', 'Understand requirements, vision and project needs.'],
@@ -184,7 +181,6 @@ export function ProcessSection() {
   );
 }
 
-/* ---------- Projects ---------- */
 export function ProjectGrid({ items: given, limit }: { items?: Project[]; limit?: number }) {
   const all = useProjects();
   const list = given ?? all;
@@ -198,10 +194,7 @@ export function ProjectGrid({ items: given, limit }: { items?: Project[]; limit?
             <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-primary shadow-sm">{p.category}</span>
           </div>
           <div className="mt-5 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h3 className="text-2xl leading-tight">{p.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{projectPlace(p)}</p>
-            </div>
+            <div className="min-w-0"><h3 className="text-2xl leading-tight">{p.title}</h3><p className="mt-2 text-sm text-muted-foreground">{projectPlace(p)}</p></div>
             <span className="btn-ghost-brand grid h-11 w-11 shrink-0 place-items-center rounded-full transition group-hover:bg-brand group-hover:text-white"><ArrowUpRight size={19} /></span>
           </div>
         </Link>
@@ -224,19 +217,13 @@ export function ProjectsSection() {
   );
 }
 
-/* ---------- Education (used on the About page) ---------- */
 export function EducationSection() {
   return (
     <section id="education" className="py-20 md:py-24">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[1fr_1.15fr] lg:px-8">
         <SectionIntro label="Education & credentials" title="The foundation behind every space I create." />
         <ul className="border-t border-border">
-          {credentials.map((c) => (
-            <li key={c} className="flex items-center gap-5 border-b border-border py-6">
-              <Award className="shrink-0 text-primary" size={26} strokeWidth={1.5} />
-              <h3 className="font-sans text-base font-semibold">{c}</h3>
-            </li>
-          ))}
+          {credentials.map((c) => <li key={c} className="flex items-center gap-5 border-b border-border py-6"><Award className="shrink-0 text-primary" size={26} strokeWidth={1.5} /><h3 className="font-sans text-base font-semibold">{c}</h3></li>)}
         </ul>
       </div>
     </section>
@@ -253,8 +240,7 @@ export function AchievementsSection() {
         <div className="achievement-track gap-5 px-5">
           {[...credentials, ...credentials].map((c, i) => (
             <div key={i} className="flex h-48 w-72 shrink-0 flex-col justify-between rounded-3xl border border-border bg-card p-6 md:w-80">
-              <Award className="text-primary" size={28} strokeWidth={1.5} />
-              <p className="font-serif text-xl leading-snug">{c}</p>
+              <Award className="text-primary" size={28} strokeWidth={1.5} /><p className="font-serif text-xl leading-snug">{c}</p>
             </div>
           ))}
         </div>
@@ -284,26 +270,14 @@ export function VisualTransition() {
 export function ArtGrid({ items: given }: { items?: Artwork[] }) {
   const all = useArtworks();
   const items = given ?? all;
-
   if (!items.length) return null;
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:gap-6 md:overflow-x-auto md:snap-x md:snap-mandatory md:pb-4 md:scroll-smooth">
       {items.map((a) => (
-        <Link
-          key={a.slug}
-          to="/artworks/$slug"
-          params={{ slug: a.slug }}
-          className="group block w-full shrink-0 md:w-[320px] md:snap-start lg:w-[340px]"
-        >
+        <Link key={a.slug} to="/artworks/$slug" params={{ slug: a.slug }} className="group block w-full shrink-0 md:w-[320px] md:snap-start lg:w-[340px]">
           <div className="overflow-hidden rounded-3xl bg-stone shadow-soft">
-            <img
-              src={a.image}
-              alt={a.title}
-              loading="lazy"
-              decoding="async"
-              className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105"
-            />
+            <img src={a.image} alt={a.title} loading="lazy" decoding="async" className="aspect-4/5 w-full object-cover transition duration-700 group-hover:scale-105" />
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -332,7 +306,6 @@ export function ArtSection() {
   );
 }
 
-/* ---------- Green Constructions teaser ---------- */
 export function GreenSection() {
   const built = greenProjects.slice(0, 2);
   return (
@@ -344,9 +317,7 @@ export function GreenSection() {
           <p className="text-sm font-bold text-[#d9a6ee]">Green Constructions</p>
           <h2 className="mt-4 max-w-xl text-3xl leading-[1.1] md:text-5xl">Built with intention. Led with care.</h2>
           <p className="mt-5 text-sm text-white/80">Founder &amp; Proprietor: Anmay Saha</p>
-          <Link to="/green-constructions" className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-bold text-[#1b1363] transition hover:bg-[#f2f0fa]">
-            Explore Green Constructions <ArrowRight size={16} />
-          </Link>
+          <Link to="/green-constructions" className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-bold text-[#1b1363] transition hover:bg-[#f2f0fa]">Explore Green Constructions <ArrowRight size={16} /></Link>
         </div>
         <ul className="grid gap-3" aria-label="Built projects">
           {built.map((p) => (
